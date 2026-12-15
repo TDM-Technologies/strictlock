@@ -28,8 +28,10 @@ jobs:
       # drop the macOS 3.8 entry rather than raising the floor silently.)
       matrix:
         include:
-          - { label: ubuntu,  os: ubuntu-latest,  python-version: "3.8" }
-          - { label: ubuntu,  os: ubuntu-latest,  python-version: "3.9" }
+          # 3.8/3.9 pinned to ubuntu-24.04: ubuntu-latest moved to 26.04 (Dec 2026), which
+          # actions/python-versions has no 3.8/3.9 builds for. Check names are unchanged.
+          - { label: ubuntu,  os: ubuntu-24.04,   python-version: "3.8" }
+          - { label: ubuntu,  os: ubuntu-24.04,   python-version: "3.9" }
           - { label: ubuntu,  os: ubuntu-latest,  python-version: "3.10" }
           - { label: ubuntu,  os: ubuntu-latest,  python-version: "3.11" }
           - { label: ubuntu,  os: ubuntu-latest,  python-version: "3.12" }
