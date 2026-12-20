@@ -58,6 +58,21 @@ ruleTester.run('no-tautological-assertions', rule, {
     { code: `test.describe('s', () => { expect(1).toBe(1); });`, filename: FN },
     // Dynamic import is impure → identical text is not self-comparison.
     { code: t(`expect(import('./a.js')).toEqual(import('./a.js'));`), filename: FN },
+    // A const array/object that is filled after its initializer is not a constant:
+    // the common "collect problems, then assert none" idiom must stay clean.
+    {
+      code: t(`const violations = []; for (const r of rows) { if (bad(r)) violations.push(r); } expect(violations).toEqual([]);`),
+      filename: FN,
+    },
+    {
+      code: t(`const errors = []; page.on('pageerror', (e) => errors.push(e.message)); await run(); expect(errors).toEqual([]);`),
+      filename: 'example.test.ts',
+    },
+    // ...also when the contents are changed by member assignment or by a function that receives it.
+    { code: t(`const o = {}; o.a = load(); expect(o).toEqual({});`), filename: FN },
+    { code: t(`const state = {}; fill(state); expect(state).toEqual({});`), filename: FN },
+    // ...and when a closure captures it.
+    { code: t(`const seen = []; const rec = () => { seen.push(1); }; await run(rec); expect(seen).toEqual([]);`), filename: FN },
     // Outside a test block → not analyzed.
     { code: `expect(1).toBe(1);`, filename: FN },
     // Not a test file → inert.
@@ -116,6 +131,22 @@ ruleTester.run('no-tautological-assertions', rule, {
     },
     {
       code: t(`const x = 5; expect(x).toBe(5);`),
+      filename: FN,
+      errors: [{ messageId: 'literalVsLiteral' }],
+    },
+    // A const array/object read only inside expect(...) is still a constant.
+    {
+      code: t(`const expected = []; expect(expected).toEqual([]);`),
+      filename: FN,
+      errors: [{ messageId: 'literalVsLiteral' }],
+    },
+    {
+      code: t(`const xs = [1, 2]; expect(xs).toEqual([1, 2]); expect(xs).not.toBe(null);`),
+      filename: FN,
+      errors: [{ messageId: 'literalVsLiteral' }, { messageId: 'literalVsLiteral' }],
+    },
+    {
+      code: t(`const a = [1]; expect(a).toEqual(a);`),
       filename: FN,
       errors: [{ messageId: 'literalVsLiteral' }],
     },
