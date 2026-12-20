@@ -335,6 +335,10 @@ Promote `no-tautological-assertions` + `no-unasserted-result` to `error` in `rec
 `no-tautological-assertions`, all false positives of one pattern (a `const` array filled later, then
 asserted empty), and 0 from `no-unasserted-result`. Keep `warn`; fix the pattern; widen the corpus;
 re-run. Details and threshold: [`ESLINT-WARN-TO-ERROR-DATA-2026-12.md`](ESLINT-WARN-TO-ERROR-DATA-2026-12.md).
+— *public-corpus run done 2026-12-20, D-014.* Ten public projects: `no-tautological-assertions` 23 hits at
+96% correct (6 real defects, 16 deliberate, 1 false alarm), 7 short of the 30-hit floor;
+`no-unasserted-result` 54 hits at 37% correct (34 false alarms). Next: fix `no-unasserted-result`, re-run.
+Report: [`ESLINT-PUBLIC-CORPUS-2026-12.md`](ESLINT-PUBLIC-CORPUS-2026-12.md).
 
 ## Open after round 2 (2026-10-17)
 Follow-ups from the claims-true round 2 build and its adversarial verification. The spec is
