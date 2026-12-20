@@ -79,6 +79,7 @@ invented here. Every decision from D-008 forward is recorded at the time it is m
   (agents never merge); the fail-closed guard discipline lands them; nothing is pushed without a nod.
 - **Rationale:** the verify pilot proved it catches real defects rather than rubber-stamping
   (it found a data-loss bug in sink-resolver), so it can carry the mechanical merges.
+- **Update 2026-12-20:** the "agents never merge" part is superseded by [D-013](#d-013--agents-may-merge-their-own-prs-once-every-required-check-passes--2026-12-20).
 
 ## D-006 · Defer the marquee (Wave 2) to the end of the queue — 2026-06-25
 - **Decided by:** Tim Downs Mullen
@@ -156,4 +157,60 @@ invented here. Every decision from D-008 forward is recorded at the time it is m
 - **Known costs (accepted):** direct pushes to `main` must also have passing checks; renaming a CI
   job or changing the matrix leaves a required name that never reports, so the protection must be
   updated in the same change; merges wait for the slowest job (~7.5 min).
+- **Re-arguable:** yes.
+- **Update 2026-12-20 (Tim Downs Mullen):** protection is now enforced for administrators
+  (`enforce_admins` on), so the override above no longer applies. Prompted by the Dec 16
+  "Rethinking Claude Code best practices" article's point that an agent pushing with the owner's
+  token inherits the owner's admin bypass. No review requirement was added (solo maintainer; a
+  review rule would need a second reviewer). Nothing else in the rules changed: still the same 16
+  required checks, branch not required up to date, no force pushes, no deletions. Applied via the
+  GitHub API on 2026-12-20; read back afterwards as `enforce_admins: true`. To undo, turn off
+  "Do not allow bypassing the above settings" in Settings > Branches > the `main` rule. Re-arguable: yes.
+
+## D-011 · New CI profile jobs start advisory, not required — 2026-12-20
+- **Decided by:** Tim Downs Mullen
+- **Context:** the Dec 16 "Rethinking Claude Code best practices" review proposed one PR workflow
+  that runs the git-side gates in check mode (spill-gate, generated-sink check, commit-msg check,
+  test-protection-guard, plus a diff check for newly added `TEST-CORRECTNESS:` markers and
+  `baseline` entries). Required checks on `main` are named in branch protection (see D-010), so
+  whether the new jobs join them is a separate call.
+- **Options considered:** make the new jobs required from day one; run them advisory first and
+  decide on evidence.
+- **Decision:** advisory first. The new jobs report on every PR but are not added to the required
+  checks. After about 10 PRs have run through them, review whether they stayed quiet on good
+  changes (few or no false failures) and then decide whether to make them required. Until then
+  the 16 checks in D-010 stay the full required set.
+- **Note:** the CI profile is not built yet; this records how it ships once it is.
+- **Re-arguable:** yes. The "about 10 PRs" figure is a rough review point, not a hard count.
+
+## D-012 · Keep the wave-2 ESLint rules at `warn`; gather data before promoting — 2026-12-20
+- **Decided by:** Tim Downs Mullen
+- **Context:** the Dec 16 article review raised promoting `no-tautological-assertions` and
+  `no-unasserted-result` to `error`. D-008 had shipped them as `warn` pending real-suite feedback.
+- **Decision:** both stay `warn`. Promotion needs a data run: at least 30 hits and at least 90%
+  precision per rule, with every hit labeled real or false positive by the main model (no cheaper
+  model, no private test text sent elsewhere). Nothing published, no version bump.
+- **Result of the first run:** inconclusive. 1 hit from the first rule (2 with e2e files), all
+  false positives of one pattern; 0 from the second. See
+  [`ESLINT-WARN-TO-ERROR-DATA-2026-12.md`](ESLINT-WARN-TO-ERROR-DATA-2026-12.md). Next: fix the
+  pattern, widen the corpus, re-run.
+- **Re-arguable:** yes. The 30-hit and 90% figures are a proposed bar, not a fixed rule.
+
+## D-013 · Agents may merge their own PRs once every required check passes — 2026-12-20
+- **Decided by:** Tim Downs Mullen, on a voice call (speech recognition may have misheard). His
+  reasoning: the repo has no audience yet and the stakes are low. His words: "So go ahead. Merge."
+- **Context:** D-005 said agents never merge, and `dev/STATE.md` and `dev/WORK-QUEUE.md` repeated
+  "merging to public main stays with Tim". HIPAAPath already lets Claude merge its own PRs once every
+  check passes. StrictLock has no audience at the moment, and the stricter rule was costing a manual
+  step on every PR. Ruled the same day for PRs #30 and #31.
+- **Decision:** an agent may merge its own PR into `main` once **every required check is green** (the
+  16 in D-010). Never bypass a check: administrator enforcement is on (D-010 update), so a red or
+  missing check blocks the merge for everyone. A red check means that PR is reported, not merged.
+- **Stays with Tim:** npm publish and any version bump. Tim named no other exceptions.
+- **Not decided (his call):** whether some areas should still need his nod, as HIPAAPath keeps for its
+  sensitive surface. Candidates a later review could weigh: changes to branch protection, to the
+  required-checks list, or to the safety gates themselves (plan-gate, spill-gate), and anything touching
+  releases. Until he names any, the rule has no exceptions beyond publish and version bump.
+- **History kept:** dated session entries in `STATE.md` that say "merge stays with Tim" describe what
+  was true then and are left as written. Pushing a branch for a PR is covered by the close-out routine.
 - **Re-arguable:** yes.

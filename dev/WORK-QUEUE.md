@@ -56,6 +56,6 @@ internals on the way in.
   safe to reap: Stage 1 item 1 landed with PR #15 (reaping is Tim's call).
 
 ## Standing rules for whoever runs this
-- Merging to public main stays with Tim (flagship + public claims). Agents open PRs only.
+- Agents may merge their own PRs to public main once every required check is green (D-013, 2026-12-20; replaces "merging stays with Tim"). npm publish and version bumps stay with Tim.
 - Build → adversarial verify → land, per piece. Fix B gets the heaviest verify (3 lenses).
 - Builds happen in isolated worktrees; nothing touches the main checkout.
