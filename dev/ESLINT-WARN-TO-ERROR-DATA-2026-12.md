@@ -63,8 +63,13 @@ callback). A test for the idiom should go with it.
 
 ## Next steps (not started)
 
-1. Fix the mutated-collection false positive and add the idiom to the rule's tests. Small.
-2. Build a larger corpus before deciding on `error`: more local suites if any exist (none found with
+1. ~~Fix the mutated-collection false positive and add the idiom to the rule's tests.~~ **Done
+   2026-12-20** on branch `fix/tautological-mutated-const` (commit `e0c7434`, own PR, not yet merged
+   when this was written): a `const` array or object is followed only while it is read nowhere but
+   inside `expect(...)`. Five new "stays clean" tests fail on the old rule and pass on the new one,
+   three "still flagged" tests pass on both. Re-run of the four suites plus the e2e files: 0 hits from
+   both rules, nothing new; the synthetic control still fires. Rules stay at `warn`, no version bump.
+2. Build a larger corpus (on hold as of 2026-12-20; revisit when usage allows) before deciding on `error`: more local suites if any exist (none found with
    `*.test.*` files beyond these four), or public repositories' test files. Fetching public code
    needs Tim's go-ahead.
 3. Re-run with the same method and the same threshold, then record the outcome as a new decision.
