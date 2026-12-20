@@ -280,6 +280,15 @@ CRLF test then runs on a real Windows box).
 (Action refresh — the `actions/checkout` / `setup-python` / `setup-node` Node-20 deprecation — was done
 2026-07-05: bumped to `checkout@v7` / `setup-python@v6` / `setup-node@v6`.)
 
+### Review the advisory CI profile after ~10 PRs — *waiting on the CI profile build* (decided 2026-12-20, D-011)
+The new CI profile jobs (git-side gates in check mode, plus the added-marker / added-baseline diff
+check) ship as **advisory**, not required checks. Once about 10 PRs have run through them, review:
+did they stay quiet on good changes (false failures, flaky runs, slow jobs), and did they catch
+anything real? Then decide whether to add them to the required checks on `main`, which also means
+updating branch protection in the same change (see D-010). Record the outcome as a new decision.
+Count PRs from the first merge after the jobs land; the evidence is the Actions history for those
+PRs. Not built yet, so the count has not started.
+
 ## harvest-harness
 
 ### workflow agents must not mutate the shared main checkout — *DONE 2026-06-25 (proven in Wave 1)*

@@ -165,3 +165,19 @@ invented here. Every decision from D-008 forward is recorded at the time it is m
   required checks, branch not required up to date, no force pushes, no deletions. Applied via the
   GitHub API on 2026-12-20; read back afterwards as `enforce_admins: true`. To undo, turn off
   "Do not allow bypassing the above settings" in Settings > Branches > the `main` rule. Re-arguable: yes.
+
+## D-011 · New CI profile jobs start advisory, not required — 2026-12-20
+- **Decided by:** Tim Downs Mullen
+- **Context:** the Dec 16 "Rethinking Claude Code best practices" review proposed one PR workflow
+  that runs the git-side gates in check mode (spill-gate, generated-sink check, commit-msg check,
+  test-protection-guard, plus a diff check for newly added `TEST-CORRECTNESS:` markers and
+  `baseline` entries). Required checks on `main` are named in branch protection (see D-010), so
+  whether the new jobs join them is a separate call.
+- **Options considered:** make the new jobs required from day one; run them advisory first and
+  decide on evidence.
+- **Decision:** advisory first. The new jobs report on every PR but are not added to the required
+  checks. After about 10 PRs have run through them, review whether they stayed quiet on good
+  changes (few or no false failures) and then decide whether to make them required. Until then
+  the 16 checks in D-010 stay the full required set.
+- **Note:** the CI profile is not built yet; this records how it ships once it is.
+- **Re-arguable:** yes. The "about 10 PRs" figure is a rough review point, not a hard count.
