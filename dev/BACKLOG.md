@@ -330,7 +330,11 @@ parked from that spec: `no-oracle-reuse` (§4) and `no-mock-echo` (§5).
 
 ### Promote the wave-2 rules to `error` in `recommended` — *not now (2026-10-16)*
 Promote `no-tautological-assertions` + `no-unasserted-result` to `error` in `recommended`
-(they ship as `warn` in 0.2.0). Revisit after real-suite feedback.
+(they ship as `warn` in 0.2.0). Revisit after real-suite feedback
+— *data run done 2026-12-20, inconclusive.* Four local suites gave 1 hit (2 with the e2e files) from
+`no-tautological-assertions`, all false positives of one pattern (a `const` array filled later, then
+asserted empty), and 0 from `no-unasserted-result`. Keep `warn`; fix the pattern; widen the corpus;
+re-run. Details and threshold: [`ESLINT-WARN-TO-ERROR-DATA-2026-12.md`](ESLINT-WARN-TO-ERROR-DATA-2026-12.md).
 
 ## Open after round 2 (2026-10-17)
 Follow-ups from the claims-true round 2 build and its adversarial verification. The spec is

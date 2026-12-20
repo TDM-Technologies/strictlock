@@ -181,3 +181,16 @@ invented here. Every decision from D-008 forward is recorded at the time it is m
   the 16 checks in D-010 stay the full required set.
 - **Note:** the CI profile is not built yet; this records how it ships once it is.
 - **Re-arguable:** yes. The "about 10 PRs" figure is a rough review point, not a hard count.
+
+## D-012 · Keep the wave-2 ESLint rules at `warn`; gather data before promoting — 2026-12-20
+- **Decided by:** Tim Downs Mullen
+- **Context:** the Dec 16 article review raised promoting `no-tautological-assertions` and
+  `no-unasserted-result` to `error`. D-008 had shipped them as `warn` pending real-suite feedback.
+- **Decision:** both stay `warn`. Promotion needs a data run: at least 30 hits and at least 90%
+  precision per rule, with every hit labeled real or false positive by the main model (no cheaper
+  model, no private test text sent elsewhere). Nothing published, no version bump.
+- **Result of the first run:** inconclusive. 1 hit from the first rule (2 with e2e files), all
+  false positives of one pattern; 0 from the second. See
+  [`ESLINT-WARN-TO-ERROR-DATA-2026-12.md`](ESLINT-WARN-TO-ERROR-DATA-2026-12.md). Next: fix the
+  pattern, widen the corpus, re-run.
+- **Re-arguable:** yes. The 30-hit and 90% figures are a proposed bar, not a fixed rule.
