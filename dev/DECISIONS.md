@@ -157,3 +157,11 @@ invented here. Every decision from D-008 forward is recorded at the time it is m
   job or changing the matrix leaves a required name that never reports, so the protection must be
   updated in the same change; merges wait for the slowest job (~7.5 min).
 - **Re-arguable:** yes.
+- **Update 2026-12-20 (Tim Downs Mullen):** protection is now enforced for administrators
+  (`enforce_admins` on), so the override above no longer applies. Prompted by the Dec 16
+  "Rethinking Claude Code best practices" article's point that an agent pushing with the owner's
+  token inherits the owner's admin bypass. No review requirement was added (solo maintainer; a
+  review rule would need a second reviewer). Nothing else in the rules changed: still the same 16
+  required checks, branch not required up to date, no force pushes, no deletions. Applied via the
+  GitHub API on 2026-12-20; read back afterwards as `enforce_admins: true`. To undo, turn off
+  "Do not allow bypassing the above settings" in Settings > Branches > the `main` rule. Re-arguable: yes.
