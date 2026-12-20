@@ -27,8 +27,8 @@ real bugs, both fixed before merge: scope-lease sent git its stdin in text mode 
 transaction on Windows), and the externalized-memory projection CLI wrote cp1252/CRLF to Windows pipes (now
 UTF-8/LF on every OS). What was and was not built is in CLAIMS-FIX-SPEC §8; leftovers are in BACKLOG "Open
 after Stage 2". **Wave 4 remainder (the `rituals/` prose ports) merged as PR #14 (`1cd53ca`).** Next harvest: Wave 2
-(marquee, last). Open-work inventory and its close-out: [WORK-QUEUE.md](WORK-QUEUE.md). Merge to public main
-stays with Tim.
+(marquee, last). Open-work inventory and its close-out: [WORK-QUEUE.md](WORK-QUEUE.md). Agents may merge their
+own PRs to public main once every required check is green (D-013, 2026-12-20); npm publish and version bumps stay with Tim.
 
 1. **Wave 3 — DONE + LIVE** (PR #6, `d17e1a9`, 2026-06-25): scope-lease + sink-resolver + liveness-scan.
 2. **Wave 4 — 4 of 4 built:** the **test-protection co-commit guard** (PR #7, 2026-06-30) plus the three prose

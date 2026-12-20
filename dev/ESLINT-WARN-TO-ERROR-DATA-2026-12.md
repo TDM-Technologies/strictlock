@@ -64,8 +64,8 @@ callback). A test for the idiom should go with it.
 ## Next steps (not started)
 
 1. ~~Fix the mutated-collection false positive and add the idiom to the rule's tests.~~ **Done
-   2026-12-20** on branch `fix/tautological-mutated-const` (commit `e0c7434`, own PR, not yet merged
-   when this was written): a `const` array or object is followed only while it is read nowhere but
+   2026-12-20** on branch `fix/tautological-mutated-const` (commit `e0c7434`, merged as PR #30,
+   `97b4306`): a `const` array or object is followed only while it is read nowhere but
    inside `expect(...)`. Five new "stays clean" tests fail on the old rule and pass on the new one,
    three "still flagged" tests pass on both. Re-run of the four suites plus the e2e files: 0 hits from
    both rules, nothing new; the synthetic control still fires. Rules stay at `warn`, no version bump.

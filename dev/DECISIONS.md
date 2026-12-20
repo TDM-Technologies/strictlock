@@ -79,6 +79,7 @@ invented here. Every decision from D-008 forward is recorded at the time it is m
   (agents never merge); the fail-closed guard discipline lands them; nothing is pushed without a nod.
 - **Rationale:** the verify pilot proved it catches real defects rather than rubber-stamping
   (it found a data-loss bug in sink-resolver), so it can carry the mechanical merges.
+- **Update 2026-12-20:** the "agents never merge" part is superseded by [D-013](#d-013--agents-may-merge-their-own-prs-once-every-required-check-passes--2026-12-20).
 
 ## D-006 · Defer the marquee (Wave 2) to the end of the queue — 2026-06-25
 - **Decided by:** Tim Downs Mullen
@@ -194,3 +195,22 @@ invented here. Every decision from D-008 forward is recorded at the time it is m
   [`ESLINT-WARN-TO-ERROR-DATA-2026-12.md`](ESLINT-WARN-TO-ERROR-DATA-2026-12.md). Next: fix the
   pattern, widen the corpus, re-run.
 - **Re-arguable:** yes. The 30-hit and 90% figures are a proposed bar, not a fixed rule.
+
+## D-013 · Agents may merge their own PRs once every required check passes — 2026-12-20
+- **Decided by:** Tim Downs Mullen, on a voice call (speech recognition may have misheard). His
+  reasoning: the repo has no audience yet and the stakes are low. His words: "So go ahead. Merge."
+- **Context:** D-005 said agents never merge, and `dev/STATE.md` and `dev/WORK-QUEUE.md` repeated
+  "merging to public main stays with Tim". HIPAAPath already lets Claude merge its own PRs once every
+  check passes. StrictLock has no audience at the moment, and the stricter rule was costing a manual
+  step on every PR. Ruled the same day for PRs #30 and #31.
+- **Decision:** an agent may merge its own PR into `main` once **every required check is green** (the
+  16 in D-010). Never bypass a check: administrator enforcement is on (D-010 update), so a red or
+  missing check blocks the merge for everyone. A red check means that PR is reported, not merged.
+- **Stays with Tim:** npm publish and any version bump. Tim named no other exceptions.
+- **Not decided (his call):** whether some areas should still need his nod, as HIPAAPath keeps for its
+  sensitive surface. Candidates a later review could weigh: changes to branch protection, to the
+  required-checks list, or to the safety gates themselves (plan-gate, spill-gate), and anything touching
+  releases. Until he names any, the rule has no exceptions beyond publish and version bump.
+- **History kept:** dated session entries in `STATE.md` that say "merge stays with Tim" describe what
+  was true then and are left as written. Pushing a branch for a PR is covered by the close-out routine.
+- **Re-arguable:** yes.
