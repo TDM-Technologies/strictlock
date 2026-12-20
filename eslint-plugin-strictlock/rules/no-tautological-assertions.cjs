@@ -12,7 +12,10 @@
  * "Pure" values are literals, call-free arrays/objects of pure values, unary
  * operators on pure values, and `const` bindings of those. Anything with a
  * call, `await`, `new`, a binary operator (`0.1 + 0.2`), a parameter, or a
- * `let` is NOT pure, so those assertions are never flagged.
+ * `let` is NOT pure, so those assertions are never flagged. A `const` array or
+ * object is followed only while it is used solely inside `expect(...)`: any
+ * other use (`xs.push(...)`, a callback, passing it to a function) can change
+ * its contents after the initializer, so it is not treated as a constant.
  *
  * Same two auditable escape hatches as the rest of the plugin: an inline
  * `// TEST-CORRECTNESS: <reason>` marker inside the test block, and a per-file
@@ -46,6 +49,25 @@ const IMPURE = new Set([
   'AssignmentExpression',
 ]);
 
+// True when `id` is an argument of `expect(...)` or of a matcher chained off it
+// (`expect(a).not.toEqual(id)`), i.e. a plain read for the assertion.
+function isAssertionOperand(id) {
+  const call = id.parent;
+  if (!call || call.type !== 'CallExpression' || !call.arguments.includes(id)) return false;
+  const isExpect = (c) => c.type === 'CallExpression' && c.callee.type === 'Identifier' && c.callee.name === 'expect';
+  if (isExpect(call)) return true;
+  let root = call.callee;
+  while (root && root.type === 'MemberExpression') root = root.object;
+  return Boolean(root) && isExpect(root);
+}
+
+// A `const` array/object can still change after its initializer (`xs.push(x)`,
+// `xs.a = 1`, a callback, a function that receives it), so its initializer only
+// stands for its value when the binding is read nowhere but inside `expect(...)`.
+function isOnlyAssertedOn(variable) {
+  return variable.references.every((ref) => ref.init || isAssertionOperand(ref.identifier));
+}
+
 function isPure(node, scope, hops = 0) {
   if (!node || hops > MAX_HOPS) return false;
   switch (node.type) {
@@ -70,7 +92,10 @@ function isPure(node, scope, hops = 0) {
       const variable = findVariable(scope, node.name);
       if (!variable || variable.defs.length === 0) return PURE_GLOBALS.has(node.name); // global
       const init = constInit(variable);
-      return init ? isPure(init, variable.scope, hops + 1) : false;
+      if (!init) return false;
+      const mutable = init.type === 'ArrayExpression' || init.type === 'ObjectExpression';
+      if (mutable && !isOnlyAssertedOn(variable)) return false;
+      return isPure(init, variable.scope, hops + 1);
     }
     default:
       return false;

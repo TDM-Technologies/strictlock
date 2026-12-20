@@ -197,6 +197,10 @@ never depend on the code under test:
 It follows one `const` hop, so `const x = 5; expect(x).toBe(5)` is caught too. A value counts
 as constant only if it is a literal, a call-free array/object of constants, a unary operator
 on one, or a `const` bound to one.
+A `const` array or object counts only while it is read nowhere but inside `expect(...)`: once
+something else touches it (`violations.push(...)`, a callback, passing it to a function), its
+contents are no longer fixed by the test text, so `const errs = []; ...errs.push(e)...;
+expect(errs).toEqual([])` is not flagged.
 
 Deliberately **not** flagged: anything with a call, `await` or `new` (`expect(next()).toBe(next())`
 — two calls can differ), arithmetic (`expect(0.1 + 0.2).toBeCloseTo(0.3)`), parameters and
