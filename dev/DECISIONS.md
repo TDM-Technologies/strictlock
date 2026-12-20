@@ -214,3 +214,17 @@ invented here. Every decision from D-008 forward is recorded at the time it is m
 - **History kept:** dated session entries in `STATE.md` that say "merge stays with Tim" describe what
   was true then and are left as written. Pushing a branch for a PR is covered by the close-out routine.
 - **Re-arguable:** yes.
+
+## D-014 · Public-corpus data run: result and recommendation — 2026-12-20
+- **Decided by:** nobody yet. The run changes nothing: both rules stay at `warn` under D-012. The
+  next steps below are a recommendation for Tim. The run itself was authorized by Tim the same day
+  (corpus off hold, 10 public projects, no publish, no version bump).
+- **Result:** 10 public projects, 1,685 test files. `no-tautological-assertions`: 23 hits, 22 correct
+  (96%), 6 genuine defects, 16 deliberate placeholder or type-level tests, 1 false alarm; below the
+  30-hit floor. `no-unasserted-result`: 54 hits, 20 correct (37%), 34 false alarms, 0 genuine defects.
+  Full report: [`ESLINT-PUBLIC-CORPUS-2026-12.md`](ESLINT-PUBLIC-CORPUS-2026-12.md).
+- **Recommendation:** fix `no-unasserted-result` first (skip a test block that already asserts; ignore
+  unused React hook calls) and re-run; treat `expect(true).toBe(false)` as a guard in
+  `no-tautological-assertions`; decide whether type-level and placeholder tests take a marker under
+  `error`; then re-run and decide on promotion.
+- **Re-arguable:** yes. The labels are one reader's, in a public CSV so they can be argued with.
