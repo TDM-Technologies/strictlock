@@ -1,0 +1,78 @@
+id,project,file,line,rule,second_label,what_else_can_fail_the_test,second_reason
+1,TanStack/query,packages/angular-query/src/__tests__/query-options.test.ts,22,no-tautological-assertions,intentional,type-check,Runtime check reads back its own literal; the real check is the @ts-expect-error above it
+2,colinhacks/zod,packages/zod/src/v4/classic/tests/coalesce.test.ts,4,no-tautological-assertions,intentional,nothing,Placeholder test whose only statement compares a constant with itself
+3,colinhacks/zod,packages/zod/src/v4/classic/tests/json.test.ts,4,no-tautological-assertions,intentional,nothing,"Test is named ""placeholder test"""
+4,colinhacks/zod,packages/zod/src/v4/classic/tests/tuple.test.ts,9,no-tautological-assertions,real-defect,other assertions,"Parsed value is compared with itself, so the parsed tuple is never checked against the expected values"
+5,colinhacks/zod,packages/zod/src/v4/classic/tests/tuple.test.ts,62,no-tautological-assertions,real-defect,other assertions,"Parsed value is compared with itself, so the parsed tuple is never checked against the expected values"
+6,colinhacks/zod,packages/zod/src/v4/core/tests/index.test.ts,5,no-tautological-assertions,intentional,nothing,Placeholder test whose only statement compares a constant with itself
+7,colinhacks/zod,packages/zod/src/v4/core/tests/index.test.ts,29,no-tautological-assertions,real-defect,other assertions,"Parsed value is compared with itself, so the parsed tuple is never checked against the expected values"
+8,colinhacks/zod,packages/zod/src/v4/mini/tests/functions.test.ts,5,no-tautological-assertions,intentional,nothing,Placeholder test whose only statement compares a constant with itself
+9,facebook/docusaurus,packages/docusaurus-mdx-loader/src/remark/details/__tests__/index.test.ts,26,no-tautological-assertions,real-defect,only a thrown error,"Result compared with itself in a ""does nothing"" test, so changed output still passes"
+10,facebook/docusaurus,packages/docusaurus-mdx-loader/src/remark/head/__tests__/index.test.ts,35,no-tautological-assertions,real-defect,only a thrown error,"Result compared with itself in a ""does nothing"" test, so changed output still passes"
+11,honojs/hono,src/jsx/components.test.tsx,844,no-tautological-assertions,real-defect,other assertions,"errors array is never wired to anything, so ""expect no errors"" cannot fail"
+12,honojs/hono,src/utils/jwt/jwa.test.ts,32,no-tautological-assertions,intentional,type-check,"Type-level test: the annotation is checked by the compiler, the runtime assert echoes the literal"
+13,honojs/hono,src/utils/jwt/jwa.test.ts,33,no-tautological-assertions,intentional,type-check,"Type-level test: the annotation is checked by the compiler, the runtime assert echoes the literal"
+14,honojs/hono,src/utils/jwt/jwa.test.ts,34,no-tautological-assertions,intentional,type-check,"Type-level test: the annotation is checked by the compiler, the runtime assert echoes the literal"
+15,honojs/hono,src/utils/jwt/jwa.test.ts,55,no-tautological-assertions,intentional,type-check,Type-level test: asserts on a typed literal array; only the annotation checks anything
+16,honojs/hono,src/utils/jwt/jwa.test.ts,58,no-tautological-assertions,intentional,type-check,Type-level test: asserts on a typed literal array; only the annotation checks anything
+17,honojs/hono,src/utils/jwt/jwa.test.ts,59,no-tautological-assertions,intentional,type-check,Type-level test: asserts on a typed literal array; only the annotation checks anything
+18,honojs/hono,src/utils/jwt/jwa.test.ts,60,no-tautological-assertions,intentional,type-check,Type-level test: asserts on a typed literal array; only the annotation checks anything
+19,honojs/hono,src/utils/jwt/jwa.test.ts,84,no-tautological-assertions,intentional,type-check,Type-level test: asserts on a typed literal array; only the annotation checks anything
+20,pmndrs/zustand,tests/types.test.tsx,85,no-tautological-assertions,intentional,type-check,Type-only test; the constant assert sits inside a function that exists to type-check its parameters
+21,pmndrs/zustand,tests/types.test.tsx,125,no-tautological-assertions,intentional,type-check,"AssertEqual type makes ""= true"" a compile-time check; the runtime assert echoes it"
+22,pmndrs/zustand,tests/types.test.tsx,153,no-tautological-assertions,intentional,type-check,"AssertEqual type makes ""= true"" a compile-time check; the runtime assert echoes it"
+23,trpc/trpc,packages/server/src/unstable-core-do-not-import/stream/jsonl.test.ts,228,no-tautological-assertions,false-alarm,-,expect(true).toBe(false) is a fail-if-reached guard; whether it runs depends on the code under test
+24,colinhacks/zod,packages/zod/src/v3/tests/object.test.ts,428,no-unasserted-result,intentional,type-check,The z.ZodType<Outer> annotation is the check
+25,honojs/hono,src/hono.test.ts,388,no-unasserted-result,false-alarm,other assertions,Constructor call is the action; the test asserts it did not mutate the options
+26,honojs/hono,src/hono.test.ts,580,no-unasserted-result,intentional,type-check,"Test is named ""no type errors""; building the app is the check"
+27,honojs/hono,src/types.test.ts,600,no-unasserted-result,intentional,type-check,Type-only test using expectTypeOf; the unused app is incidental
+28,honojs/hono,src/types.test.ts,2008,no-unasserted-result,intentional,type-check,"Test is named ""should not throw a type error""; values exist to be type-checked"
+29,honojs/hono,src/types.test.ts,2015,no-unasserted-result,intentional,type-check,"Test is named ""should not throw a type error""; values exist to be type-checked"
+30,honojs/hono,src/types.test.ts,2024,no-unasserted-result,intentional,type-check,"Test is named ""should not throw a type error""; values exist to be type-checked"
+31,honojs/hono,src/types.test.ts,2035,no-unasserted-result,intentional,type-check,"Test is named ""should not throw a type error""; values exist to be type-checked"
+32,honojs/hono,src/types.test.ts,3790,no-unasserted-result,intentional,type-check,The @ts-expect-error on this line is the check
+33,honojs/hono,src/types.test.ts,3801,no-unasserted-result,intentional,type-check,The @ts-expect-error on this line is the check
+34,mswjs/msw,test/protocols/graphql/events.node.test.ts,32,no-unasserted-result,false-alarm,other assertions,Subscribing is the action; the event it emits is asserted
+35,reduxjs/redux-toolkit,packages/toolkit/src/dynamicMiddleware/tests/react.test.tsx,25,no-unasserted-result,false-alarm,other assertions,Call injects middleware; the next dispatch asserts the effect
+36,reduxjs/redux-toolkit,packages/toolkit/src/entities/tests/sorted_state_adapter.test.ts,946,no-unasserted-result,false-alarm,only a thrown error,Leftover setup line; the no-throw check runs without it
+37,reduxjs/redux-toolkit,packages/toolkit/src/query/tests/buildCreateApi.test.tsx,88,no-unasserted-result,false-alarm,other assertions,"Call sits in a wrapper that is asserted to throw, so no value is ever produced"
+38,reduxjs/redux-toolkit,packages/toolkit/src/query/tests/buildHooks.test.tsx,4235,no-unasserted-result,false-alarm,other assertions,Hook call is the action; render counts are asserted
+39,reduxjs/redux-toolkit,packages/toolkit/src/query/tests/buildHooks.test.tsx,4307,no-unasserted-result,false-alarm,other assertions,Hook call is the action; render counts are asserted
+40,reduxjs/redux-toolkit,packages/toolkit/src/query/tests/buildHooks.test.tsx,4371,no-unasserted-result,false-alarm,other assertions,Hook call is the action; render counts are asserted
+41,reduxjs/redux-toolkit,packages/toolkit/src/query/tests/fetchBaseQuery.test.tsx,762,no-unasserted-result,false-alarm,other assertions,"Leftover createApi; the test is about baseQuery, which is asserted"
+42,reduxjs/redux-toolkit,packages/toolkit/src/query/tests/optimisticUpserts.test.tsx,1241,no-unasserted-result,false-alarm,other assertions,Dispatch is the action; resulting store state is asserted
+43,reduxjs/redux-toolkit,packages/toolkit/src/query/tests/optimisticUpserts.test.tsx,1245,no-unasserted-result,false-alarm,other assertions,Dispatch is the action; resulting store state is asserted
+44,reduxjs/redux-toolkit,packages/toolkit/src/query/tests/queryLifecycle.test.tsx,257,no-unasserted-result,false-alarm,other assertions,Dispatch is the action; lifecycle callbacks are asserted
+45,reduxjs/redux-toolkit,packages/toolkit/src/query/tests/queryLifecycle.test.tsx,314,no-unasserted-result,false-alarm,other assertions,Dispatch is the action; lifecycle callbacks are asserted
+46,reduxjs/redux-toolkit,packages/toolkit/src/tests/combinedTest.test.ts,48,no-unasserted-result,false-alarm,other assertions,Leftover line inside a thunk; the store state is asserted
+47,reduxjs/redux-toolkit,packages/toolkit/src/tests/combinedTest.test.ts,67,no-unasserted-result,false-alarm,other assertions,Call mutates the draft; the size is asserted on the next lines
+48,reduxjs/redux-toolkit,packages/toolkit/src/tests/configureStore.test.ts,348,no-unasserted-result,false-alarm,other assertions,Building the store is the action; its side effects are asserted
+49,reduxjs/redux-toolkit,packages/toolkit/src/tests/configureStore.test.ts,360,no-unasserted-result,false-alarm,other assertions,Building the store is the action; its side effects are asserted
+50,reduxjs/redux-toolkit,packages/toolkit/src/tests/createReducer.test.ts,81,no-unasserted-result,false-alarm,other assertions,"Call sits in a wrapper that is asserted to throw, so no value is ever produced"
+51,reduxjs/redux-toolkit,packages/toolkit/src/tests/createReducer.test.ts,101,no-unasserted-result,false-alarm,other assertions,"Call sits in a wrapper that is asserted to throw, so no value is ever produced"
+52,reduxjs/redux-toolkit,packages/toolkit/src/tests/createReducer.test.ts,222,no-unasserted-result,false-alarm,other assertions,Call is the action; the spy call count is asserted
+53,reduxjs/redux-toolkit,packages/toolkit/src/tests/getDefaultMiddleware.test.ts,71,no-unasserted-result,false-alarm,other assertions,Leftover line; the thunk argument is asserted through the store
+54,reduxjs/redux-toolkit,packages/toolkit/src/tests/getDefaultMiddleware.test.ts,135,no-unasserted-result,false-alarm,other assertions,Building the store is the action; its side effects are asserted
+55,reduxjs/redux-toolkit,packages/toolkit/src/tests/immutableStateInvariantMiddleware.test.ts,285,no-unasserted-result,false-alarm,other assertions,Call is the mutating action; the mutation tracker is asserted
+56,reduxjs/redux-toolkit,packages/toolkit/src/tests/immutableStateInvariantMiddleware.test.ts,300,no-unasserted-result,false-alarm,other assertions,Call is the mutating action; the mutation tracker is asserted
+57,tj/commander.js,tests/args.variadic.test.js,36,no-unasserted-result,false-alarm,other assertions,Call registers the command; the action mock arguments are asserted
+58,tj/commander.js,tests/args.variadic.test.js,47,no-unasserted-result,false-alarm,other assertions,Call registers the command; the action mock arguments are asserted
+59,tj/commander.js,tests/argument.variadic.test.js,39,no-unasserted-result,false-alarm,other assertions,Call registers the command; the action mock arguments are asserted
+60,tj/commander.js,tests/argument.variadic.test.js,50,no-unasserted-result,false-alarm,other assertions,Call registers the command; the action mock arguments are asserted
+61,trpc/trpc,packages/react-query/test/createQueryUtils.test.ts,122,no-unasserted-result,false-alarm,other assertions,Prefetch is the action; resolver and link calls are asserted
+62,trpc/trpc,packages/react-query/test/getQueryKey.test.tsx,69,no-unasserted-result,intentional,type-check,Negative type test: @ts-expect-error on the call is the check
+63,trpc/trpc,packages/react-query/test/getQueryKey.test.tsx,148,no-unasserted-result,intentional,type-check,Negative type test: @ts-expect-error on the call is the check
+64,trpc/trpc,packages/react-query/test/getQueryKey.test.tsx,178,no-unasserted-result,intentional,type-check,Negative type test: @ts-expect-error on the call is the check
+65,trpc/trpc,packages/react-query/test/getQueryKey.test.tsx,181,no-unasserted-result,intentional,type-check,Negative type test: @ts-expect-error on the call is the check
+66,trpc/trpc,packages/react-query/test/getQueryKey.test.tsx,221,no-unasserted-result,intentional,type-check,Negative type test: @ts-expect-error on the call is the check
+67,trpc/trpc,packages/react-query/test/getQueryKey.test.tsx,228,no-unasserted-result,intentional,type-check,Negative type test: @ts-expect-error on the call is the check
+68,trpc/trpc,packages/react-query/test/getQueryKey.test.tsx,293,no-unasserted-result,intentional,type-check,Negative type test: @ts-expect-error on the call is the check
+69,trpc/trpc,packages/react-query/test/getQueryKey.test.tsx,323,no-unasserted-result,intentional,type-check,Negative type test: @ts-expect-error on the call is the check
+70,trpc/trpc,packages/react-query/test/prefetchQuery.test.tsx,43,no-unasserted-result,false-alarm,other assertions,Unused useState inside a test component; rendered output is asserted
+71,trpc/trpc,packages/react-query/test/prefetchQuery.test.tsx,93,no-unasserted-result,false-alarm,other assertions,Unused useState inside a test component; rendered output is asserted
+72,trpc/trpc,packages/react-query/test/prefetchQuery.test.tsx,147,no-unasserted-result,false-alarm,other assertions,Unused useUtils() inside a test component; rendered output is asserted
+73,trpc/trpc,packages/react-query/test/prefetchQuery.test.tsx,190,no-unasserted-result,false-alarm,other assertions,Unused useUtils() inside a test component; rendered output is asserted
+74,trpc/trpc,packages/react-query/test/prefetchQuery.test.tsx,239,no-unasserted-result,false-alarm,other assertions,Unused useUtils() inside a test component; rendered output is asserted
+75,trpc/trpc,packages/react-query/test/ssg.test.ts,135,no-unasserted-result,intentional,type-check,Binding exists for the ^? type query; the same call is made again for the runtime check
+76,trpc/trpc,packages/tests/server/createCaller.test.ts,140,no-unasserted-result,false-alarm,other assertions,Adding the post is the action; the list length asserts it
+77,trpc/trpc,packages/tests/server/validators.test.ts,995,no-unasserted-result,intentional,type-check,Type test: expectTypeOf inside the router definition is the check
