@@ -30,6 +30,18 @@ after Stage 2". **Wave 4 remainder (the `rituals/` prose ports) merged as PR #14
 (marquee, last). Open-work inventory and its close-out: [WORK-QUEUE.md](WORK-QUEUE.md). Agents may merge their
 own PRs to public main once every required check is green (D-013, 2026-12-20); npm publish and version bumps stay with Tim.
 
+**Update (2026-12-22): public-corpus results published.** The two new ESLint rules were checked against
+1,685 test files from ten public projects (PR #33, data and method in
+[ESLINT-PUBLIC-CORPUS-2026-12.md](ESLINT-PUBLIC-CORPUS-2026-12.md)): `no-tautological-assertions` was right
+22 of 23 times; `no-unasserted-result` was wrong 34 of 54 times, so it stays `warn` until it is fixed. A
+second, separate Claude labeling pass (PR #34, `ESLINT-PUBLIC-CORPUS-2026-12-hits-second-pass.csv`) agreed
+on 76 of 77 hits; the one split is hit #36. Write-up published on Tim's site on 2026-12-22:
+<https://downsmullen.com/strictlock-false-alarm-data.html>, and Tim posted it on LinkedIn the same day.
+Upstream: Hono fixed its defect (issue #5785, closed 2026-12-21); zod issue #6851 is open with an outside
+fix offered; Docusaurus accepts issues only from past contributors, so that fix sits on a fork branch.
+CI note: PR #34's `macos-latest` jobs went unpicked for hours on 2026-12-22 (GitHub's Apple-chip Mac
+runners were short on capacity, per the job annotations); re-running later cleared it.
+
 1. **Wave 3 — DONE + LIVE** (PR #6, `d17e1a9`, 2026-06-25): scope-lease + sink-resolver + liveness-scan.
 2. **Wave 4 — 4 of 4 built:** the **test-protection co-commit guard** (PR #7, 2026-06-30) plus the three prose
    items — session-ritual checklists (kickoff + close-out), WP-interaction analysis, pre-WP currency check —
