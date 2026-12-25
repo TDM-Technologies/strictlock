@@ -339,6 +339,8 @@ re-run. Details and threshold: [`ESLINT-WARN-TO-ERROR-DATA-2026-12.md`](ESLINT-W
 96% correct (6 real defects, 16 deliberate, 1 false alarm), 7 short of the 30-hit floor;
 `no-unasserted-result` 54 hits at 37% correct (34 false alarms). Next: fix `no-unasserted-result`, re-run.
 Report: [`ESLINT-PUBLIC-CORPUS-2026-12.md`](ESLINT-PUBLIC-CORPUS-2026-12.md).
+— *`no-unasserted-result` fixed 2026-12-25, D-015:* 54 hits became 11 on the same files. Both rules stay
+`warn`. Next, if promotion is wanted: run on projects the fix has not seen.
 
 ## Open after round 2 (2026-10-17)
 Follow-ups from the claims-true round 2 build and its adversarial verification. The spec is

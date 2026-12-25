@@ -228,3 +228,16 @@ invented here. Every decision from D-008 forward is recorded at the time it is m
   `no-tautological-assertions`; decide whether type-level and placeholder tests take a marker under
   `error`; then re-run and decide on promotion.
 - **Re-arguable:** yes. The labels are one reader's, in a public CSV so they can be argued with.
+
+## D-015 · Fix `no-unasserted-result` first; keep both wave-2 rules at `warn` — 2026-12-25
+- **Decided by:** Tim Downs Mullen, on a voice call (speech recognition may have misheard). Asked
+  whether to fix the rule that raised 34 false alarms and keep both rules as warnings, he said yes.
+- **Context:** D-014 recommended fixing the noisy rule before any promotion to `error`.
+- **Decision:** `no-unasserted-result` is narrowed. It now skips a test block that has a runtime
+  assertion, and skips React-style hook calls. Both rules stay at `warn`. No publish, no version bump.
+- **Trade-off:** a dropped result in a test that asserts something else is no longer flagged.
+- **Result on the D-014 hits:** 54 hits became 11. All 34 false alarms from the first labels are gone,
+  and 9 of the 20 correct hits went with them (all deliberate; there were no real defects). See
+  [`ESLINT-PUBLIC-CORPUS-2026-12.md`](ESLINT-PUBLIC-CORPUS-2026-12.md).
+- **Not decided:** when, or whether, either rule moves to `error`.
+- **Re-arguable:** yes.

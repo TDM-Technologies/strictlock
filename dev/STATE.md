@@ -42,6 +42,10 @@ fix offered; Docusaurus accepts issues only from past contributors, so that fix 
 CI note: PR #34's `macos-latest` jobs went unpicked for hours on 2026-12-22 (GitHub's Apple-chip Mac
 runners were short on capacity, per the job annotations); re-running later cleared it.
 
+**Update (2026-12-25): `no-unasserted-result` narrowed (D-015).** It skips test blocks that have a
+runtime assertion, and React-style hook calls. On the public-corpus files its 54 hits became 11; all 34
+first-pass false alarms are gone. Both wave-2 rules stay `warn`; no publish, no version bump.
+
 1. **Wave 3 — DONE + LIVE** (PR #6, `d17e1a9`, 2026-06-25): scope-lease + sink-resolver + liveness-scan.
 2. **Wave 4 — 4 of 4 built:** the **test-protection co-commit guard** (PR #7, 2026-06-30) plus the three prose
    items — session-ritual checklists (kickoff + close-out), WP-interaction analysis, pre-WP currency check —

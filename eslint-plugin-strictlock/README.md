@@ -232,9 +232,14 @@ it('matcher library sanity', () => {
 ### What it does
 
 Flags a variable bound from a call (`const r = f()`, `await f()`, `new X()`) inside a test
-block whose value is then dropped — never read, or read only where nothing can assert on it
-(`console.log(r)`, `void r`, a bare `r;` statement). The test computed something and checked
-nothing about it.
+block that has no runtime assertion, when the value is then dropped — never read, or read only
+where nothing can assert on it (`console.log(r)`, `void r`, a bare `r;` statement).
+
+A block that does assert (`expect(x).…`, `assert(…)`, `assert.…`, anywhere inside it) is left
+alone, because there the unread binding is often a call made for its side effect. The cost: a
+result that was meant to be checked, in a test that asserts something else, is not flagged.
+`expectTypeOf` is a type check and does not count as a runtime assertion. React-style hook calls
+(`useState`, `trpc.useUtils`, any `use` followed by a capital letter) are skipped.
 
 Conservative on purpose: any other use counts as consumed — passing it to a call, using it in
 `expect`, returning it, calling it (cleanup handles), deriving another value. A destructuring
@@ -260,7 +265,8 @@ import; and any call path through `.mock` (node:test's `t.mock.fn()` / `t.mock.m
 and optional-chain initialisers (`sql\`...\``, `api?.fetch()`) are checked like any call.
 
 Known limits (not flagged, by design): `console.log(r.x)` counts as consuming `r` (only
-`console.*(r)` with the bare binding is a discard); `expect.soft` and TypeScript `as` /
+`console.*(r)` with the bare binding is a discard); an assertion made only through a helper or
+library not named `expect` or `assert` does not count as one; TypeScript `as` /
 `satisfies` / `!` wrappers around the initialiser are not unwrapped; `await x;` counts as
 consuming `x`. It also analyses the `.each` forms the same way as `no-tautological-assertions`.
 
