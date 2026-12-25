@@ -235,6 +235,9 @@ additional library. Expected precision: high on the direct-echo shape; recall li
 
 ## 6. Rule 4 — `no-unasserted-result`
 
+*Changed 2026-12-25 (D-015): the shipped rule now skips a test block that has a runtime assertion, and
+skips React-style hook calls. The text below is the original design.*
+
 **Intent.** Flag a variable bound from a call in a test that never reaches any assertion — the test
 computes something and then drops it.
 

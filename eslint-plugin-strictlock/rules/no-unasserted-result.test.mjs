@@ -111,15 +111,41 @@ ruleTester.run('no-unasserted-result', rule, {
       filename: 'legacy/weak.test.ts',
       options: [{ baseline: ['legacy/weak.test.ts'] }],
     },
+    // A block with a runtime assertion is left alone: the call was made for its effect.
+    { code: t(`const store = configureStore(opts); expect(spy).toHaveBeenCalled();`), filename: FN },
+    { code: t(`const cmd = program.command('a').action(fn); assert.deepEqual(args, []);`), filename: FN },
+    { code: t(`const r = f(); assert(done);`), filename: FN },
+    { code: t(`const r = f(); t.assert.equal(n, 1);`), filename: FN },
+    { code: t(`const r = f(); expect.soft(n).toBe(1);`), filename: FN },
+    { code: t(`const r = f(); await expect.poll(() => n).toBe(1);`), filename: FN },
+    // Order and nesting do not matter.
+    { code: t(`const r = f(); await waitFor(() => expect(n).toBe(1));`), filename: FN },
+    { code: t(`expect(n).toBe(0); const r = f();`), filename: FN },
+    // Hook calls inside a test component.
+    { code: t(`function C() { const [a, setA] = useState(false); return null; } render(C);`), filename: FN },
+    { code: t(`const utils = trpc.useUtils();`), filename: FN },
   ],
   invalid: [
     // Never read.
-    { code: t(`const r = f(); expect(true).toBe(true);`), filename: FN, errors: [{ messageId: 'unasserted' }] },
+    { code: t(`const r = f();`), filename: FN, errors: [{ messageId: 'unasserted' }] },
+    // Not runtime assertions: a type check, a bare expect, a matcher factory, console.assert.
+    { code: t(`const r = f(); expectTypeOf(r2).toEqualTypeOf();`), filename: FN, errors: [{ messageId: 'unasserted' }] },
+    { code: t(`const r = f(); expect(true);`), filename: FN, errors: [{ messageId: 'unasserted' }] },
+    { code: t(`const r = f(); send(expect.any(String));`), filename: FN, errors: [{ messageId: 'unasserted' }] },
+    { code: t(`const r = f(); console.assert(ok);`), filename: FN, errors: [{ messageId: 'unasserted' }] },
+    // A name that only starts with "use" is not a hook.
+    { code: t(`const r = user();`), filename: FN, errors: [{ messageId: 'unasserted' }] },
+    // One asserting block does not cover its neighbour.
+    {
+      code: `it('a', () => { expect(n).toBe(1); }); it('b', () => { const r = f(); });`,
+      filename: FN,
+      errors: [{ messageId: 'unasserted' }],
+    },
     { code: t(`const user = await createUser({ name: 'a' });`), filename: FN, errors: [{ messageId: 'unasserted' }] },
     { code: t(`const o = new Thing();`), filename: FN, errors: [{ messageId: 'unasserted' }] },
     // Only one of two results is dropped.
     {
-      code: t(`const a = total([1]); const b = total([2]); expect(a).toBe(1);`),
+      code: t(`const a = total([1]); const b = total([2]); send(a);`),
       filename: FN,
       errors: [{ messageId: 'unasserted', column: 51 }],
     },

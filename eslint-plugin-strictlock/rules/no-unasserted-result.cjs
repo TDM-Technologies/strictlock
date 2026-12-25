@@ -2,9 +2,15 @@
  * ESLint rule: no-unasserted-result
  *
  * Flags a variable bound from a call (or `await call()` / `new X()`) inside a
- * test block whose value is then dropped: either never read at all, or read only
- * by something that cannot assert (`console.*(x)`, `void x`, a bare `x;`
- * statement). The test computed a result and then checked nothing about it.
+ * test block that has no runtime assertion, whose value is then dropped: either
+ * never read at all, or read only by something that cannot assert
+ * (`console.*(x)`, `void x`, a bare `x;` statement).
+ *
+ * A block that does assert (`expect(x).…`, `assert(…)`, `assert.…`) is left
+ * alone: there the unread binding was usually a call made for its side effect,
+ * with the effect asserted elsewhere. `expectTypeOf` is a type check, not a
+ * runtime assertion, so it does not count. React-style hook calls (`useState`,
+ * `trpc.useUtils`) are skipped too.
  *
  * Conservative by design (default mode): any other read counts as "consumed" —
  * passing the value to a call, using it in an `expect(...)`, returning it,
@@ -81,6 +87,39 @@ function isCallInit(init, scope, extraRoots) {
   return !isMockRoot(calleeRoot(n.callee), scope, extraRoots);
 }
 
+// `expect(x).toBe()`, `expect.soft(x).…`, `ctx.expect(x).…`, `assert(x)`,
+// `assert.equal()`, `t.assert.equal()`. A bare `expect(x)` or `expect.any(String)`
+// checks nothing, and `console.assert` cannot fail a test.
+function isRuntimeAssertion(callee) {
+  let n = callee;
+  let called = false; // a call sits between here and the end of the chain
+  let viaAssert = false;
+  while (n) {
+    if (n.type === 'MemberExpression') {
+      const name = n.computed ? null : n.property?.name;
+      if (name === 'assert') viaAssert = true;
+      if (name === 'expect' && called) return true;
+      n = n.object;
+    } else if (n.type === 'CallExpression') {
+      called = true;
+      n = n.callee;
+    } else if (n.type === 'ChainExpression') n = n.expression;
+    else break;
+  }
+  if (!n || n.type !== 'Identifier') return viaAssert;
+  if (n.name === 'console') return false;
+  return viaAssert || n.name === 'assert' || (n.name === 'expect' && called);
+}
+
+// `useState(…)`, `React.useMemo(…)`, `trpc.useUtils()`.
+function isHookCall(init) {
+  const n = unwrapInit(init);
+  if (n?.type !== 'CallExpression') return false;
+  const callee = n.callee;
+  const name = callee.type === 'MemberExpression' ? callee.property?.name : callee.name;
+  return /^use[A-Z]/.test(name ?? '');
+}
+
 // Is this read of the variable one that cannot constitute an assertion?
 function isNoopRead(identifier) {
   // `await x` consumes the value (it settles/throws), so it is not a discard.
@@ -106,7 +145,7 @@ const rule = {
     type: 'problem',
     docs: {
       description:
-        'Disallow test blocks that bind the result of a call and never use it for an assertion.',
+        'Disallow test blocks with no runtime assertion that bind the result of a call and never use it.',
       url: 'https://github.com/TDM-Technologies/strictlock/tree/main/eslint-plugin-strictlock',
     },
     schema: [
@@ -147,7 +186,13 @@ const rule = {
 
     return {
       CallExpression(node) {
-        if (isTestBlockCall(node)) stack.push({ node, findings: [] });
+        if (isTestBlockCall(node)) {
+          stack.push({ node, findings: [], asserts: false });
+          return;
+        }
+        if (stack.length > 0 && isRuntimeAssertion(node.callee)) {
+          stack[stack.length - 1].asserts = true;
+        }
       },
 
       VariableDeclarator(node) {
@@ -156,6 +201,7 @@ const rule = {
         const kind = node.parent?.kind;
         if (kind === 'using' || kind === 'await using') return;
         if (!isCallInit(node.init, getScopeOf(context, node), extraRoots)) return;
+        if (isHookCall(node.init)) return;
         const variables = getDeclaredVariables(context, node);
         if (variables.length === 0) return;
 
@@ -182,7 +228,7 @@ const rule = {
         const frame = stack[stack.length - 1];
         if (frame.node !== node) return;
         stack.pop();
-        if (frame.findings.length === 0) return;
+        if (frame.asserts || frame.findings.length === 0) return;
 
         const comments = sourceCode.getCommentsInside(node);
         if (comments.some((c) => markerRe.test(c.value))) return; // justified

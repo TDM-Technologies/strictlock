@@ -101,3 +101,20 @@ about" the value; in those blocks that is untrue.
    clear the 30 floor (a few more projects). If those tests should pass silently, the rule needs a
    narrow type-level exception first.
 4. Re-run with the same method and thresholds, then record the outcome as a new decision.
+
+## Re-run after the fix (2026-12-25, D-015)
+
+`no-unasserted-result` now skips a test block that has a runtime assertion, and skips React-style
+hook calls. The sections above describe the rule before that change. Old and new rule were run on the
+24 files that held the 54 hits, at the same pinned commits. The change only removes findings, so no
+other file can gain one. The old rule reproduced all 54; the new rule reports 11, none of them new.
+
+| Labels | False alarms removed | Correct hits removed | Hits left, correct |
+|---|---|---|---|
+| First pass | 34 of 34 | 9 of 20 | 11 of 11 |
+| Second pass | 34 of 35 (hit 36 stays) | 9 of 19 | 10 of 11 |
+
+The 9 correct hits removed are hits 62 to 69 and 75. All were labeled intentional.
+
+This is not a fresh test of accuracy: the fix was designed from these same hits, and 11 hits is under
+the 30-hit floor. A promotion decision needs projects the fix has not seen.
