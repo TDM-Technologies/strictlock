@@ -3540,10 +3540,11 @@ def _collect_writer_targets(raw_segs: list[str], shell: str, has_cd: bool):
     return plan_targets, None, all_targets
 
 
-# --- file-writing commands: cp, mv, install, tee, sed -i, dd of= ---------------------
+# --- file-writing commands: cp, mv, sed -i, rm, touch, git checkout -- FILE, ... ------
 # A command admitted through allowed_commands (`cp`, `sed`, ...) writes wherever its
 # arguments say, and used to bypass the scope-lease lookup that Edit/Write, redirects
-# and writer scripts get. The destination(s) of these six programs are extracted from
+# and writer scripts get. The destination(s) of the programs in _FC_PROGS, and of
+# `git mv` / `git rm` / `git restore` / `git checkout` of named files, are extracted from
 # the command line and fed to the same lease lookup (and the log-directory
 # self-protection). A destination that cannot be determined statically (a variable,
 # glob or brace, a relative path after a `cd`, an option the parser does not know)
@@ -3552,14 +3553,18 @@ def _collect_writer_targets(raw_segs: list[str], shell: str, has_cd: bool):
 # allowed_commands still decides whether the command may run at all, and these
 # destinations are NOT matched against allowed_paths.
 #
-# Not covered (still unchecked): touch, rm, truncate, ln, rsync, patch, chmod,
-# `git mv/checkout/...`, a `w` command inside a sed script, `perl -i`, `python -c`.
-_FC_PROGS = ("cp", "mv", "install", "tee", "sed", "dd")
+# Not covered (still unchecked): git commands that rewrite the tree as a whole (switch,
+# checkout BRANCH, reset, merge, pull, rebase, stash, apply, clean), a `w` command
+# inside a sed script, `perl -i`, `python -c`, build tools.
+_FC_PROGS = ("cp", "mv", "install", "tee", "sed", "dd", "ln", "touch", "rm", "unlink",
+             "truncate", "chmod", "chown", "chgrp", "patch", "rsync")
 # Short options that take a value (BSD install adds -B suffix and -f flags).
-_FC_VALUE_SHORT = {"cp": "tS", "mv": "tS", "install": "tSmogBf"}
+_FC_VALUE_SHORT = {"cp": "tS", "mv": "tS", "install": "tSmogBf", "ln": "tS"}
 # Homebrew / coreutils "g" names are the GNU tools under another name.
 _FC_ALIASES = {"gcp": "cp", "gmv": "mv", "ginstall": "install", "gsed": "sed",
-               "gtee": "tee", "gdd": "dd"}
+               "gtee": "tee", "gdd": "dd", "gln": "ln", "gtouch": "touch", "grm": "rm",
+               "gunlink": "unlink", "gtruncate": "truncate", "gchmod": "chmod",
+               "gchown": "chown", "gchgrp": "chgrp", "gpatch": "patch"}
 _FC_SED_LONG = frozenset((
     "--binary", "--debug", "--follow-symlinks", "--help", "--null-data",
     "--zero-terminated", "--posix", "--quiet", "--silent", "--regexp-extended",
@@ -3576,11 +3581,12 @@ _FC_BOOL_LONG = frozenset((
     "--directory", "--create-leading-dirs", "--preserve-timestamps", "--strip",
     "--keep-directory-symlink", "--exchange", "--progress-bar", "--no-copy",
     "--no-preserve", "--preserve-context", "--help", "--version",
-    "--dereference", "--no-dereference", "--update", "--force", "--interactive",
+    "--symbolic", "--physical", "--logical", "--relative",
 ))
 _FC_EXPANSION = "$`*?[{"
 _FC_RUNNER_RE = re.compile(
-    r"(?<![\w./\\-])(?:g?cp|g?mv|g?install|g?tee|g?sed|g?dd)(?![\w-])")
+    r"(?<![\w./\\-])(?:g?cp|g?mv|g?install|g?tee|g?sed|g?dd|g?ln|g?touch|g?rm"
+    r"|g?unlink|g?truncate|g?chmod|g?chown|g?chgrp|g?patch|rsync)(?![\w-])")
 
 
 def _fc_expands(s: str) -> bool:
@@ -3593,12 +3599,13 @@ def _fc_base(src: str):
 
 
 def _fc_cp_like(prog: str, args: list[str], has_cd: bool):
-    """(targets, problem) for cp / mv / install. mv's sources count as writes (they
+    """(targets, problem) for cp / mv / install / ln. mv's sources count as writes (they
     are removed); cp's and install's are only read."""
     short_val = _FC_VALUE_SHORT[prog]
     positionals: list[str] = []
     target_dir = None
     no_target_dir = False
+    no_deref = False
     mkdirs = False
     i, after_dd = 0, False
     while i < len(args):
@@ -3625,10 +3632,10 @@ def _fc_cp_like(prog: str, args: list[str], has_cd: bool):
                     i += 1
             elif name == "--no-target-directory":
                 no_target_dir = True
-            elif name == "--directory":
+            elif name == "--directory" and prog == "install":
                 mkdirs = True
             elif name in _FC_BOOL_LONG:
-                pass
+                no_deref = no_deref or name == "--no-dereference"
             else:
                 # Not an exact known name (a typo, a GNU abbreviation such as
                 # --target=, or an option from another version): it could be the
@@ -3652,6 +3659,8 @@ def _fc_cp_like(prog: str, args: list[str], has_cd: bool):
                 no_target_dir = True
             elif ch == "d" and prog == "install":
                 mkdirs = True
+            elif ch in "nh" and prog == "ln":
+                no_deref = True
             j += 1
     for tok in positionals + ([target_dir] if target_dir is not None else []):
         if _fc_expands(tok):
@@ -3684,6 +3693,9 @@ def _fc_cp_like(prog: str, args: list[str], has_cd: bool):
         if targets is None:
             return [], "a source named . or .."
         sources = positionals
+    elif prog == "ln" and len(positionals) == 1:
+        b = _fc_base(positionals[0])  # `ln -s DIR/x` makes ./x
+        return ([b], None) if b else ([], "a source named . or ..")
     else:
         if len(positionals) < 2:
             return [], f"{prog} needs a source and a destination"
@@ -3705,6 +3717,8 @@ def _fc_cp_like(prog: str, args: list[str], has_cd: bool):
             targets = into(dest, sources)
             if targets is None:
                 return [], "a source named . or .."
+            if prog == "ln" and no_deref:
+                targets.append(dest.rstrip("/"))  # -n replaces a link to a directory
         else:
             targets = [dest]
     if prog == "mv":
@@ -3871,8 +3885,281 @@ def _fc_dd(args: list[str]):
     return out, None
 
 
+# Programs whose file operands are simply their positional arguments: short flags, short
+# options with a value, long flags, long options with a value. An option not listed is
+# "undetermined": it might take the next word as its value.
+_FC_OPERANDS = {
+    "touch": ("acmfh", "rtdA", ("--no-create", "--no-dereference"),
+              ("--reference", "--date", "--time")),
+    "rm": ("fiIrRdvPWx", "", ("--force", "--recursive", "--dir", "--verbose", "--interactive",
+                              "--one-file-system", "--preserve-root", "--no-preserve-root"), ()),
+    "unlink": ("", "", (), ()),
+    "truncate": ("co", "sr", ("--no-create", "--io-blocks"), ("--size", "--reference")),
+    "chmod": ("RvcfhHLP", "", ("--recursive", "--changes", "--silent", "--quiet", "--verbose",
+                               "--preserve-root", "--no-preserve-root", "--dereference",
+                               "--no-dereference"), ("--reference",)),
+}
+_FC_OPERANDS["chown"] = _FC_OPERANDS["chgrp"] = (
+    "RvcfhHLPnx", "") + (_FC_OPERANDS["chmod"][2], ("--reference", "--from"))
+_FC_DASH_MODE_RE = re.compile(r"^-[rwxXst]+(?:,[ugoa]*[-+=][rwxXstugo]*)*$")
+_FC_ACL_MODE_RE = re.compile(r"^[-+=](?:ai?#?|ai|E|C|N|i|I)$")
+_FC_PATCH_VALUE_LONG = (
+    "--strip", "--prefix", "--ifdef", "--fuzz", "--get", "--input", "--output",
+    "--reject-file", "--quoting-style", "--version-control", "--basename-prefix",
+    "--suffix", "--read-only", "--reject-format", "--directory")
+_FC_PATCH_BOOL_LONG = (
+    "--forward", "--reverse", "--batch", "--force", "--silent", "--quiet", "--dry-run",
+    "--backup", "--binary", "--ignore-whitespace", "--unified", "--context", "--normal",
+    "--remove-empty-files", "--verbose", "--merge", "--posix", "--backup-if-mismatch",
+    "--no-backup-if-mismatch")
+_FC_RSYNC_LONG = (
+    "--archive", "--verbose", "--compress", "--progress", "--checksum", "--times",
+    "--perms", "--owner", "--group", "--links", "--copy-links", "--update", "--partial",
+    "--inplace", "--whole-file", "--human-readable", "--stats", "--itemize-changes",
+    "--quiet", "--ignore-existing", "--existing", "--ignore-times", "--size-only",
+    "--recursive", "--executability", "--acls", "--xattrs", "--no-perms", "--no-owner",
+    "--no-group", "--no-times")
+
+
+def _fc_options(args: list[str], flags: str, valued: str, long_flags, long_valued):
+    """(positionals, {option: last value}, problem). Options may come anywhere, as GNU
+    allows; an unknown option is a problem."""
+    pos: list[str] = []
+    opts: dict = {}
+    i = 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a == "--":
+            pos.extend(args[i:])
+            break
+        if not a.startswith("-") or a == "-":
+            pos.append(a)
+            continue
+        if a.startswith("--"):
+            name, eq, val = a.partition("=")
+            if name in long_valued:
+                if not eq:
+                    if i >= len(args):
+                        return pos, opts, f"option {name} has no value"
+                    val = args[i]
+                    i += 1
+            elif name not in long_flags:
+                return pos, opts, f"unrecognized option {a[:40]!r}"
+            opts[name] = val
+            continue
+        for j in range(1, len(a)):
+            ch = a[j]
+            if ch in valued:
+                val = a[j + 1:]
+                if not val:
+                    if i >= len(args):
+                        return pos, opts, f"option -{ch} has no value"
+                    val = args[i]
+                    i += 1
+                opts["-" + ch] = val
+                break
+            if ch not in flags:
+                return pos, opts, f"unrecognized option {a[:40]!r}"
+            opts["-" + ch] = ""
+    return pos, opts, None
+
+
+def _fc_is_dir(path: str, has_cd: bool) -> bool:
+    if has_cd and not os.path.isabs(path):
+        return False  # the relative name is reported as undetermined later anyway
+    try:
+        return os.path.isdir(path)
+    except (OSError, ValueError):
+        return False
+
+
+def _fc_literal(paths: list[str]):
+    """(paths with ~ expanded, problem)."""
+    for p in paths:
+        if _fc_expands(p):
+            return [], f"a variable, glob or brace in {p[:60]!r}"
+        if not p.strip():
+            return [], "an empty path argument"
+    return [os.path.expanduser(p) if p.startswith("~") else p for p in paths], None
+
+
+def _fc_operands(prog: str, args: list[str], has_cd: bool):
+    """touch / rm / unlink / truncate / chmod / chown / chgrp: the file operands. With a
+    recursive option on a directory the files inside are not enumerated: the directory
+    is reported AND the command is undetermined."""
+    changes_mode = prog in ("chmod", "chown", "chgrp")
+    mode_seen = False
+    if prog == "chmod":
+        end = args.index("--") if "--" in args else len(args)
+        head = [a for a in args[:end] if not _FC_DASH_MODE_RE.match(a)]  # `chmod -x f`
+        mode_seen = len(head) != end
+        args = head + args[end:]
+    pos, opts, why = _fc_options(args, *_FC_OPERANDS[prog])
+    if why:
+        return [], why
+    if changes_mode and not mode_seen and "--reference" not in opts:
+        if pos and _FC_ACL_MODE_RE.match(pos[0]):
+            return [], "an access-control-list edit"
+        pos = pos[1:]
+    pos, why = _fc_literal(pos)
+    if why:
+        return [], why
+    if any(o in opts for o in ("-r", "-R", "--recursive")) and prog not in (
+            "touch", "truncate"):
+        for p in pos:
+            if _fc_is_dir(p, has_cd) and not os.path.islink(p.rstrip("/")):
+                return pos, f"{p[:60]!r} is a directory, so every file in it changes"
+    return pos, None
+
+
+def _fc_patch(args: list[str]):
+    """The file named on the command line, `-o` and `-r` files. Without a named file the
+    targets are inside the patch text: undetermined."""
+    pos, opts, why = _fc_options(args, "NRbcefElnstuv", "pBDdFgiorVYz",
+                                 _FC_PATCH_BOOL_LONG, _FC_PATCH_VALUE_LONG)
+    if why:
+        return [], why
+    if "--dry-run" in opts:
+        return [], None
+    base = opts.get("-d", opts.get("--directory"))
+    out = opts.get("-o", opts.get("--output"))
+    if out is None and not pos:
+        return [], "the files to change are named inside the patch"
+    files = [out if out is not None else pos[0]]
+    rej = opts.get("-r", opts.get("--reject-file"))
+    if rej not in (None, "-"):
+        files.append(rej)
+    if base is not None:
+        files = [os.path.join(base, f) for f in files]
+    return _fc_literal([f for f in files if f != "-"])
+
+
+def _fc_rsync(args: list[str], has_cd: bool):
+    """Only a local copy of plain files is determined; a directory source, a remote
+    side, or any option outside a short known list is not."""
+    pos, opts, why = _fc_options(args, "avzrltpgoDcuhnPiqWxXAHSLIE", "", _FC_RSYNC_LONG
+                                 + ("--dry-run",), ())
+    if why:
+        return [], why
+    if "-n" in opts or "--dry-run" in opts:
+        return [], None
+    if len(pos) < 2:
+        return [], None  # one argument only lists it
+    pos, why = _fc_literal(pos)
+    if why:
+        return [], why
+    if any(":" in p.split("/", 1)[0] for p in pos):
+        return [], "a remote source or destination"
+    if has_cd and not all(os.path.isabs(p) for p in pos):
+        return [], "a relative path after a directory change"
+    if not all(os.path.isfile(p) for p in pos[:-1]):
+        return [], "a source that is not an existing plain file"
+    return _fc_cp_like("cp", ["--"] + pos, has_cd)
+
+
+# git options before the subcommand that take the next word as their value.
+_FC_GIT_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path",
+                 "--super-prefix", "--config-env")
+
+
+def _fc_git(args: list[str], has_cd: bool):
+    """git mv / rm / restore / checkout with named files. Every other subcommand, and a
+    checkout that names no file, reports nothing (see the known limits above)."""
+    base, moved, i = "", False, 0
+    while i < len(args) and args[i].startswith("-"):
+        name, eq, _val = args[i].partition("=")
+        if name in ("--git-dir", "--work-tree"):
+            moved = True
+        if name in _FC_GIT_VALUE and not eq:
+            if name == "-C" and i + 1 < len(args):
+                base = os.path.join(base, os.path.expanduser(args[i + 1]))
+            i += 1
+        i += 1
+    if i >= len(args) or args[i] not in ("mv", "rm", "restore", "checkout"):
+        return [], None
+    sub, rest = args[i], args[i + 1:]
+    what = f"git {sub}"
+    if _fc_expands(base):
+        return [], f"{what}: a variable, glob or brace in the -C directory"
+    if any(a.split("=", 1)[0] == "--pathspec-from-file" for a in rest):
+        return [], f"{what}: the paths are read from a file"
+    end = rest.index("--") if "--" in rest else len(rest)
+    opts, pos, after = [], [], rest[end + 1:]
+    valued = {"restore": ("-s", "--source", "-U", "--unified", "--inter-hunk-context"),
+              "checkout": ("-b", "-B", "--orphan", "--conflict", "-U", "--unified",
+                           "--inter-hunk-context")}.get(sub, ())
+    j = 0
+    while j < end:
+        a = rest[j]
+        j += 1
+        if a.startswith("-") and a != "-":
+            opts.append(a)
+            if a in valued:
+                j += 1
+        else:
+            pos.append(a)
+
+    def short(letters):
+        return any(re.match(r"^-[A-Za-z]+$", o) and any(c in o for c in letters)
+                   for o in opts)
+
+    def at(p):
+        return os.path.join(base, p) if base else p
+
+    if sub in ("mv", "rm") and (short("n") or "--dry-run" in opts):
+        return [], None
+    if sub == "rm" and "--cached" in opts:
+        return [], None
+    if sub == "restore" and (short("S") or "--staged" in opts) and not (
+            short("W") or "--worktree" in opts):
+        return [], None  # only the index changes
+    if sub == "checkout":
+        if "--" in rest:
+            paths = after  # what comes before `--` is a commit
+        elif short("bB") or "--orphan" in opts:
+            return [], None
+        else:
+            # no `--`: a word is a file only if one of that name exists; else a branch
+            if any(_fc_expands(p) for p in pos):
+                return [], f"{what}: a variable, glob or brace"
+            paths = [p for p in pos if os.path.lexists(at(p)) or has_cd]
+            if has_cd and paths:
+                return [], f"{what}: a branch or a file, unknown after a directory change"
+    else:
+        paths = pos + after
+    if not paths:
+        return [], None
+    if moved:
+        return [], f"{what}: --git-dir or --work-tree moves the paths"
+    if any(p.startswith(":") for p in paths):
+        return [], f"{what}: a pathspec pattern"
+    paths, why = _fc_literal([at(p) if not p.startswith("~") else p for p in paths])
+    if why:
+        return [], f"{what}: {why}"
+    if sub == "mv":
+        dests, why = _fc_cp_like("mv", ["--"] + paths, has_cd)
+        return dests, (f"{what}: {why}" if why else None)
+    for p in paths:
+        if _fc_is_dir(p, has_cd):
+            return paths, f"{what}: {p[:60]!r} is a directory, so every file in it changes"
+    return paths, None
+
+
+def _removes_log_dir(target: str) -> bool:
+    """True if the log directory is inside `target` (so removing or moving it takes the
+    decision log along)."""
+    if LOGS_DIR is None:
+        return False
+    try:
+        st = os.stat(target)
+    except (OSError, ValueError):
+        return False
+    return _has_ancestor_file(os.path.realpath(str(LOGS_DIR)), st)
+
+
 def _collect_file_command_targets(raw_segs: list[str], shell: str, has_cd: bool):
-    """Destinations written by cp / mv / install / tee / sed -i / dd of= among
+    """Destinations written by the _FC_PROGS programs and by git's file commands among
     `raw_segs`. Returns (log_reason, lease_targets, undetermined): log_reason is a
     deny reason when a destination is under PLAN_GATE_LOG_DIR (else None);
     lease_targets are the absolute destinations for the lease lookup (not
@@ -3903,23 +4190,36 @@ def _collect_file_command_targets(raw_segs: list[str], shell: str, has_cd: bool)
         if prog in _RUNNER_PROGS:
             if _FC_RUNNER_RE.search(" ".join(toks[i + 1:]).lower()):
                 undetermined.append(
-                    f"`{prog}` runs a command line that mentions one of "
-                    f"{'/'.join(_FC_PROGS)}")
+                    f"`{prog}` runs a command line that mentions a file-writing "
+                    f"program such as {_FC_RUNNER_RE.search(' '.join(args).lower()).group(0)}")
             continue
         prog = _FC_ALIASES.get(prog, prog)
-        if prog not in _FC_PROGS:
+        if prog not in _FC_PROGS and prog != "git":
             continue
-        if prog in ("cp", "mv", "install"):
+        if prog in ("cp", "mv", "install", "ln"):
             dests, why = _fc_cp_like(prog, args, has_cd)
         elif prog == "tee":
             dests, why = _fc_tee(args)
         elif prog == "sed":
             dests, why = _fc_sed(args, has_cd)
-        else:
+        elif prog == "dd":
             dests, why = _fc_dd(args)
+        elif prog == "git":
+            dests, why = _fc_git(args, has_cd)
+        elif prog == "patch":
+            dests, why = _fc_patch(args)
+        elif prog == "rsync":
+            dests, why = _fc_rsync(args, has_cd)
+        else:
+            dests, why = _fc_operands(prog, args, has_cd)
         if why:
-            undetermined.append(f"{prog}: {why}")
-            continue
+            undetermined.append(why if prog == "git" else f"{prog}: {why}")
+        if prog in ("rm", "mv"):
+            for d in dests:
+                if (not has_cd or os.path.isabs(d)) and _removes_log_dir(d):
+                    return (f"plan-gate: {prog} on {d} would take PLAN_GATE_LOG_DIR with "
+                            f"it; the gate never authorizes gated writes to its own "
+                            f"decision log."), lease_targets, undetermined
         for d in dests:
             kind, v = _classify_redirect(d, has_cd, f"{prog} destination")
             if kind == "null":
@@ -4213,7 +4513,7 @@ def main() -> None:
             all_segs, "bash", has_cd)
         if w_problem:
             gated_deny(w_problem[0], class_=w_problem[1])
-        # cp / mv / install / tee / sed -i / dd of=: destinations get the same
+        # cp / mv / sed -i / rm / touch / git checkout -- FILE ...: destinations get the same
         # log-dir protection and lease lookup as a redirect target.
         fc_log, fc_targets, fc_undet = _collect_file_command_targets(
             all_segs, "bash", has_cd)

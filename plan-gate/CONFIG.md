@@ -150,17 +150,17 @@ that no longer works.
   none. Inside quotes it is fine, and so is a CR at the end of a line. PowerShell commands
   containing a curly quote are refused, because PowerShell treats it as a quote.
 - **Oversized input** (class `input_too_long`): a command over 131072 characters, a path over
-  4096, or more than 1000 redirections in one command. A slow check is not a safe one, since a
-  hook that outlasts the harness's timeout does not block the call.
+  4096, or more than 1000 redirections in one command. A slow check is not a safe one:
+  unless the hook entry sets `"onFailure": "block"`, a hook that times out does not block.
 
 **Known limit:** the gate does not read git's settings. If a repository or your own git config
 already names a diff driver, text converter, `core.fsmonitor` or `gpg.program`, a plain
 `git diff`, `git status` or `git log --show-signature` runs it, as it does for you.
 
-## File-writing commands: cp, mv, install, tee, sed -i, dd
+## File-writing commands
 
-A command admitted through `allowed_commands` writes wherever its arguments say. For six common
-programs the gate reads the destination(s) off the command line (behind the same `VAR=val` /
+A command admitted through `allowed_commands` writes wherever its arguments say. For the common
+programs below the gate reads the destination(s) off the command line (behind the same `VAR=val` /
 `env` / `sudo` / `time` ... wrappers as writer scripts, in Bash segments, `$(...)` bodies and
 PowerShell segments) and applies the **scope-lease** lookup and the **log-directory
 self-protection** to them, exactly as for a `>` redirect:
@@ -172,6 +172,11 @@ self-protection** to them, exactly as for a `>` redirect:
 | `tee` | every file argument (`/dev/null` and friends are ignored; no file argument writes only stdout) |
 | `sed` | the file arguments that exist and are not directories, only when `-i` / `-i SUFFIX` / `-I SUFFIX` / `--in-place[=SUFFIX]` is present; without it `sed` writes to stdout and is not a write. Also the backup copy `<file><suffix>` for a non-empty suffix (it does not exist yet, so it is not filtered) |
 | `dd` | every `of=` operand |
+| `ln` | the link it creates or replaces, placed like a `cp` destination (`ln -s DIR/x` makes `./x`); not the file it points at |
+| `touch`, `rm`, `unlink`, `truncate`, `chmod`, `chown`, `chgrp` | every file operand |
+| `patch` | the file named on the command line, or `-o FILE`; also `-r FILE`. Backup and default `.rej` files are not included |
+| `rsync` | a local copy of existing plain files, placed like `cp`, with common flags only |
+| `git mv`, `git rm`, `git restore`, `git checkout [COMMIT] -- FILE` | the named files (for `mv`, both sides), relative to `-C DIR`. `git checkout FILE` without `--` counts when a file of that name exists. `--cached`, `--staged` alone, and dry runs are not writes |
 
 With `PLAN_GATE_REQUIRE_LEASE=on`, a destination that **cannot be determined statically**
 denies the call (class `scope_lease`, "cannot be determined"): a variable, glob or brace in a
@@ -179,8 +184,11 @@ path, a relative path after a `cd` in the same command, **any long option that i
 known option name** (so GNU abbreviations such as `--target=`, `--expr=`, `--in-pl` are refused,
 as are typos and options from other versions; the full names `--target-directory`,
 `--in-place`, `--expression`, ... are understood), an unknown short `sed` option, a source named
-`.` or `..`, or a shell/`xargs`/`find`-style runner line that mentions one of the six programs
-(`bash -c 'cp a b'`). The GNU/coreutils `g` names (`gcp`, `gmv`, `ginstall`, `gsed`, `gtee`,
+`.` or `..`, a recursive `rm` / `chmod` / `chown` / `chgrp`, or a git file command, on a directory (the files
+inside are not listed one by one), a `patch` whose files are named only inside the patch text, an
+`rsync` with a directory source, a remote side or an option outside the known list, a git
+pathspec pattern, or a shell/`xargs`/`find`-style runner line that mentions one of these programs
+other than git (`bash -c 'cp a b'`). The GNU/coreutils `g` names (`gcp`, `gmv`, `ginstall`, `gsed`, `gtee`,
 `gdd`) are the same programs. `install` also reads BSD `-B suffix` and `-f flags` as value
 options. `sed` is read **both ways**, GNU and BSD (macOS), and the destinations are the union,
 because the hook's PATH can differ from the agent's shell and so cannot say which `sed` runs:
@@ -208,11 +216,11 @@ another agent denies.
 
 These destinations are **not** matched against `allowed_paths`: `allowed_commands` still decides
 whether the command may run at all, as before. Not covered (still unchecked by the lease lookup):
-`touch`, `rm`, `truncate`, `ln`, `rsync`, `patch`, `chmod`, `git mv` / `git checkout` and other
-git writers, a `w` command or `s///w` flag inside a sed script, `perl -i`, `python -c`, build
+git commands that change the working tree as a whole (`switch`, `checkout BRANCH`, `reset`,
+`merge`, `pull`, `rebase`, `stash`, `apply`, `clean`), a `w` command or `s///w` flag inside a sed script, `perl -i`, `python -c`, build
 tools, and anything launched through a launcher the gate does not read (`uv run`, a script file).
 A destination under `PLAN_GATE_LOG_DIR` is denied (class `log_self_protect`) even when no lease
-is configured.
+is configured, and so is an `rm` or `mv` of a directory that contains it.
 
 ## Plan approval
 
@@ -328,8 +336,8 @@ all the lookups of a call**, not per repo:
   (decision class `scope_lease`). Each target is looked up both as the lexical absolute path
   and, when it differs, its realpath, and either being held denies (this covers `lnk/../x.py`
   through a symlinked directory, and a symlink in one repo pointing at a leased file in
-  another). The write surfaces include the destinations of `cp` / `mv` / `install` / `tee` /
-  `sed -i` / `dd of=` (see [File-writing commands](#file-writing-commands-cp-mv-install-tee-sed--i-dd)).
+  another). The write surfaces include the files named by common file
+  commands such as `cp`, `mv`, `sed -i`, `rm`, `touch` and `git checkout -- FILE` (see [File-writing commands](#file-writing-commands)).
   Not covered: hardlinks, a file inside a nested repo or submodule that was leased through the
   outer repo, and the commands listed as uncovered in that section;
 - a lookup that errors, times out, exhausts the budget, returns something unreadable (empty
@@ -376,10 +384,10 @@ script it can edit) can still edit lock refs or run scope-lease with an identity
 choosing; plan-gate gates tool calls, not what an allowed program does.
 
 **What is and is not checked.** Leases are enforced only on the write surfaces plan-gate
-parses: Edit / Write / NotebookEdit, Bash redirects, writer scripts and MCP path arguments.
-Commands that `allowed_commands` admits, such as `cp`, `mv`, `tee`, `sed -i`, `git checkout`
-or a build tool, write files without their targets being lease-checked, even under
-`PLAN_GATE_REQUIRE_LEASE`.
+parses: Edit / Write / NotebookEdit, Bash redirects, writer scripts, MCP path arguments and the
+commands in the [File-writing commands](#file-writing-commands) table. Anything else that
+`allowed_commands` admits, such as `git reset`, `perl -i` or a build tool, writes files without
+their targets being lease-checked, even under `PLAN_GATE_REQUIRE_LEASE`.
 
 Export the same `SCOPE_LEASE_OWNER` (or `SCOPE_LEASE_LOCK_ID`) in the harness environment that
 the agent used when it ran `acquire`. Canonicalization (case and Unicode folding, repo-relative keys) happens only inside

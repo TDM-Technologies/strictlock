@@ -46,6 +46,11 @@ runners were short on capacity, per the job annotations); re-running later clear
 runtime assertion, and React-style hook calls. On the public-corpus files its 54 hits became 11; all 34
 first-pass false alarms are gone. Both wave-2 rules stay `warn`; no publish, no version bump.
 
+**Update (2026-12-27): two plan-gate items closed.** Deny-regression tests for git settings, unusual Unicode and
+very long input, with the gaps they found fixed (PR #37); and lease / log-directory checks for more file commands
+(`rm`, `touch`, `git checkout -- FILE`, ...). Details and remaining limits: BACKLOG "Done". The advisory CI profile
+(D-011) is still not built, so its count of about 10 PRs stands at 0.
+
 1. **Wave 3 — DONE + LIVE** (PR #6, `d17e1a9`, 2026-06-25): scope-lease + sink-resolver + liveness-scan.
 2. **Wave 4 — 4 of 4 built:** the **test-protection co-commit guard** (PR #7, 2026-06-30) plus the three prose
    items — session-ritual checklists (kickoff + close-out), WP-interaction analysis, pre-WP currency check —

@@ -3367,10 +3367,8 @@ class ApprovalTests(unittest.TestCase):
         self.assertLess(time.time() - t0, 10.0)
 
 
-class FileCommandLeaseTests(unittest.TestCase):
-    """cp / mv / install / tee / sed -i / dd of= admitted through allowed_commands
-    are looked up in the scope-lease like any other write; with
-    PLAN_GATE_REQUIRE_LEASE a destination that cannot be determined denies."""
+class _FileCommandBase(unittest.TestCase):
+    """A repo with one leased and one free file, and a plan that admits PROGS."""
 
     PROGS = ("cp", "mv", "install", "tee", "sed", "dd", "env", "bash", "xargs", "cd",
              "gcp", "gmv", "ginstall", "gsed", "gtee", "gdd")
@@ -3433,6 +3431,12 @@ class FileCommandLeaseTests(unittest.TestCase):
         self.assertEqual(decision(proc), "deny", "%s -> %s" % (cmd, proc.stdout))
         self.assertIn("leased by another agent", self.reason(proc), cmd)
         self.assertIn("alice", self.reason(proc), cmd)
+
+
+class FileCommandLeaseTests(_FileCommandBase):
+    """cp / mv / install / tee / sed -i / dd of= admitted through allowed_commands
+    are looked up in the scope-lease like any other write; with
+    PLAN_GATE_REQUIRE_LEASE a destination that cannot be determined denies."""
 
     def test_each_program_is_denied_when_its_destination_is_held_by_another_agent(self):
         self.lease("alice", self.leased)
@@ -3681,6 +3685,112 @@ class FileCommandLeaseTests(unittest.TestCase):
                         self.plans, cwd=self.repo, extra_env=e)
         self.assertEqual(decision(proc), "deny", proc.stdout)
         self.assertIn("alice", self.reason(proc))
+
+
+class MoreFileCommandLeaseTests(_FileCommandBase):
+    """touch / rm / truncate / ln / chmod / patch / rsync / git file commands get the same
+    lease lookup and log-directory protection as cp and mv."""
+
+    PROGS = _FileCommandBase.PROGS + (
+        "touch", "rm", "unlink", "truncate", "ln", "chmod", "chown", "chgrp", "patch",
+        "rsync", "git", "grm", "gtouch")
+
+    def allowed(self, cmds, **kw):
+        for cmd in cmds:
+            proc = self.run_bash(cmd, **kw)
+            self.assertEqual(decision(proc), "allow", "%s -> %s" % (cmd, proc.stdout))
+
+    def undetermined(self, cmds):
+        for cmd in cmds:
+            proc = self.run_bash(cmd, PLAN_GATE_REQUIRE_LEASE="on")
+            self.assertEqual(decision(proc), "deny", "%s -> %s" % (cmd, proc.stdout))
+            self.assertIn("cannot be determined", self.reason(proc), cmd)
+
+    def held_cmds(self):
+        L, F, S = self.p(self.leased), self.p(self.free), self.p(self.src)
+        R, far = self.p(self.repo), self.p(self.root / "x" / "leased.txt")
+        return (
+            "touch %s" % L, "touch -t 202001010000 %s %s" % (F, L), "touch -r %s %s" % (F, L),
+            "touch --date=now -- %s" % L, "gtouch %s" % L,
+            "rm %s" % L, "rm -f %s %s" % (F, L), "rm -rf -- %s" % L, "grm %s" % L,
+            "env A=1 rm --force %s" % L, "echo a && rm %s" % L, "unlink %s" % L,
+            "truncate -s 0 %s" % L, "truncate --size=0 %s" % L, "truncate -cs0 %s" % L,
+            "ln -sf %s %s" % (S, L), "ln -s %s %s" % (far, R), "ln -sfn %s %s" % (S, L),
+            "ln -s -t %s %s" % (R, far), "ln -sf %s" % far, "ln --symbolic %s %s" % (S, L),
+            "chmod 644 %s" % L, "chmod -x %s" % L, "chmod u+x,g-w %s %s" % (F, L),
+            "chmod -R 644 %s" % L, "chmod --reference=%s %s" % (F, L),
+            "chown me %s" % L, "chgrp -h staff %s" % L,
+            "patch %s fix.diff" % L, "patch -p1 -i fix.diff %s" % L,
+            "patch -o %s %s fix.diff" % (L, F), "patch -r %s %s fix.diff" % (L, F),
+            "patch -d %s leased.txt fix.diff" % R,
+            # relative: rsync reads a Windows `C:/x` as the remote host C
+            "rsync -a free.txt leased.txt", "rsync -av --checksum free.txt leased.txt",
+            "git rm %s" % L, "git rm -f leased.txt", "git -C %s rm leased.txt" % R,
+            "git mv %s %s" % (L, F), "git mv %s %s" % (F, L),
+            "git checkout -- leased.txt", "git checkout HEAD -- %s" % L,
+            "git checkout leased.txt", "git checkout HEAD leased.txt",
+            "git restore leased.txt", "git restore --source=HEAD~1 %s" % L,
+            "git restore -s HEAD -SW leased.txt", "git -c a.b=c restore leased.txt",
+        )
+
+    def test_a_target_held_by_another_agent_is_denied(self):
+        self.lease("alice", self.leased)
+        for cmd in self.held_cmds():
+            with self.subTest(cmd=cmd):
+                self.assertHeld(cmd)
+
+    def test_a_leased_file_is_seen_when_the_command_also_names_a_directory(self):
+        self.lease("alice", self.leased)
+        (self.repo / "sub").mkdir()
+        self.assertHeld("rm -r sub %s" % self.p(self.leased))
+
+    def test_the_same_programs_on_a_free_file_are_allowed(self):
+        self.lease("alice", self.leased)
+        F, S, L = self.p(self.free), self.p(self.src), self.p(self.leased)
+        self.allowed((
+            "touch %s" % F, "rm %s" % F, "truncate -s 0 %s" % F, "chmod +x %s" % F,
+            "ln -sf %s %s" % (L, F),            # the link's target is only named
+            "touch -r %s %s" % (L, F), "chmod --reference=%s %s" % (L, F),
+            "patch %s fix.diff" % F, "rsync -a %s %s" % (L, F),
+            "git rm free.txt", "git checkout -- free.txt", "git restore free.txt"))
+
+    def test_forms_that_do_not_write_the_file_are_allowed(self):
+        self.lease("alice", self.leased)
+        L, F = self.p(self.leased), self.p(self.free)
+        cmds = ("rsync -an %s %s" % (F, L), "patch --dry-run %s fix.diff" % L,
+                "git rm --cached leased.txt", "git rm -n leased.txt",
+                "git restore --staged leased.txt", "git checkout -b leased.txt",
+                "git checkout main", "git add leased.txt", "git commit -m leased.txt")
+        self.allowed(cmds)
+        # none of them needs a lease either
+        self.allowed(cmds, PLAN_GATE_REQUIRE_LEASE="on")
+
+    def test_undetermined_targets_are_denied_under_require_lease(self):
+        sub = self.repo / "sub"
+        sub.mkdir()
+        self.undetermined((
+            "touch $F", "touch --frob x", "rm *.txt", "rm -rf %s" % self.p(sub),
+            "rm -r -- sub", "cd sub && rm x", "truncate --siz=0 x", "chmod -R 755 sub",
+            "chmod +a 'x allow read' free.txt", "ln -s x/..", "patch -p1", "patch -p1 -i f.diff",
+            "rsync -a sub/ other/", "rsync -a host:x free.txt", "rsync -a free.txt host:x",
+            "rsync -a --delete free.txt sub", "rsync -e prog free.txt x",
+            "git rm -r sub", "git checkout -- .", "git checkout -- '*.txt'", "git checkout .",
+            "git restore ':(glob)*.txt'", "git restore --pathspec-from-file=l",
+            "git --work-tree=x checkout -- a", "cd sub && git checkout x",
+            "xargs rm", "bash -c 'touch x'"))
+
+    def test_the_log_directory_is_protected(self):
+        self.logs.mkdir()
+        log = self.p(self.logs / "plan-gate-decisions.log")
+        Path(log).write_text("")
+        up = self.p(self.root)
+        for cmd in ("rm %s" % log, "truncate -s 0 %s" % log, "touch %s" % log,
+                    "chmod 000 %s" % log, "ln -sf /dev/null %s" % log, "unlink %s" % log,
+                    "rm -rf %s" % self.p(self.logs), "rm -rf %s" % up,
+                    "mv %s %s.old" % (up, up)):
+            proc = self.run_bash(cmd, leases=False, PLAN_GATE_LOG_DIR=str(self.logs))
+            self.assertEqual(decision(proc), "deny", "%s -> %s" % (cmd, proc.stdout))
+            self.assertIn("PLAN_GATE_LOG_DIR", self.reason(proc), cmd)
 
 
 def _load_gate_module():
