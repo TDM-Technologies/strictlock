@@ -307,12 +307,13 @@ Built-but-narrower or deliberately not built in PR 2; each keeps its interim wor
   checking, parentheses/script blocks/backticks/redirections denied, file-writing cmdlets denied even if listed.
 - **plan-gate Edit/Write always-writable check** — *reproduced 2026-10-27 and fixed* (batch 2026-10-27, lane A):
   a symlink inside an always-writable dir did escape it; paths are now compared resolved.
-- **plan-gate bypass-hunt, wider families** — a hand probe on 2026-10-16 (~70 payloads: chain/pipe/newline/
+- **plan-gate bypass-hunt, wider families** — *done 2026-12-27* as deny-regression tests in
+  `plan-gate/tests/test_plan_gate_adversarial.py` (see [Done](#done)). History: a hand probe on 2026-10-16 (~70 payloads: chain/pipe/newline/
   background/substitution/heredoc/redirect, `eval`, `bash -c`, env prefixes, `xargs`, `git -c`, `find -exec`,
   `rg --pre`) found no smuggle; a dedicated adversarial pass (unicode, very long input, `git` config-driven
   execution such as `--ext-diff`/textconv) is still worth running. *Not run* in batch 2026-10-27 (the agent was
-  stopped by a safety check before any payload); those families remain UNTESTED. **Queued 2026-10-27 (Tim)**
-  as a deny-regression-test lane for the next batch: [`batches/next-batch-draft.md`](batches/next-batch-draft.md).
+  stopped by a safety check before any payload); queued by Tim the same day as a deny-regression-test lane
+  ([`batches/next-batch-draft.md`](batches/next-batch-draft.md)).
 - **scope-lease denied-acquire logging** — a decision, not built; denied acquires still write no row.
 - **sink-resolver no-conflict `resolve` and dry-run rows** — not built; they still write no row.
 - **memory-cap total caps for `NotebookEdit`** — not evaluated (a notebook edit carries one cell, not the file).
@@ -349,7 +350,7 @@ Follow-ups from the claims-true round 2 build and its adversarial verification. 
   `allowed_paths` matching; `worktree_bypass:` spellings; `cp`/`mv`/`tee`/`sed -i` not lease-checked.
 - **Other file writers still not lease-checked** — `touch`, `rm`, `truncate`, `ln`, `rsync`, `patch`, `chmod`,
   git writers, a sed script's `w` command / `s///w`, `perl -i`, `python -c`, build tools.
-- **Path aliases not normalized** — Unicode normalization (HFS+/APFS), Windows 8.3 short names, hardlinks; a
+- **Path aliases not normalized** (outside log-directory protection, which now handles them) — Unicode normalization (HFS+/APFS), Windows 8.3 short names, hardlinks; a
   one-cased-letter component never case-folds (fails closed: a different-case spelling is denied).
 - **Relative `sed -i` names without a payload `cwd`** — with no payload `cwd` and no `CLAUDE_PROJECT_DIR`, a file
   that exists only in the agent shell's directory is invisible to the existence check.
@@ -360,6 +361,13 @@ Follow-ups from the claims-true round 2 build and its adversarial verification. 
   Windows when the interpreter path is quoted; not yet exercised on a real Windows console.
 
 ## Done
+- **plan-gate deny-regression tests: git settings, Unicode, long input** (2026-12-27). Eight kinds of input got
+  through and are now refused, each with a test: git options that start a configured program (`--ext-diff`,
+  `--textconv`, `--filters`); `--output` after `git diff --no-index -S --`; a git `config` planted in an
+  always-writable directory; a Unicode space, or a backslash-space, in `git -C` hiding the real subcommand; an
+  odd space trimmed off a command name; PowerShell curly quotes and odd spaces; look-alike spellings of the log
+  directory; and the Kelvin sign matching `k` in `allowed_paths`. Very long input was refused, but slowly enough
+  (30 s at 1 MB) to risk the harness's hook timeout, so it now has a size limit. Limits are in `plan-gate/CONFIG.md`.
 - **2026-10-27** — **plan-gate hardening** (batch 2026-10-27, lane A; four Opus review rounds): `allowed_paths`,
   always-writable and the REQUIRE_LEASE exemption compare resolved paths (an always-writable symlink escape was
   reproduced and fixed); case folds only on case-insensitive file systems, per path component, never across a

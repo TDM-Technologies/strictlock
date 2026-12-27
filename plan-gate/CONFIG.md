@@ -135,6 +135,28 @@ Edit/Write, which is gated by `allowed_paths`. Earlier versions matched the whol
 `allowed_commands` by prefix, so an allowed prefix followed by `; other-command` was admitted;
 that no longer works.
 
+## Input the gate refuses because it could mislead a check
+
+- **Git options that start a configured program:** `--ext-diff` and `--textconv` on
+  `git diff` / `log` / `show`, and `--textconv` / `--filters` on `git cat-file`, are not
+  read-only, abbreviations included. Neither are `git -c ...`, `--config-env`, `--exec-path`,
+  `GIT_*=...` prefixes, or writing a git setting. All of them need an `allowed_commands` entry.
+- **Git's own files in an always-writable directory:** `PLAN_GATE_ALWAYS_WRITABLE` does not
+  grant a write to anything inside a `.git`, or to a file named `config`, `config.worktree` or
+  `.gitconfig`. Such a file can name programs that a later `git -C <dir> diff` would run. The
+  path needs an `allowed_paths` entry.
+- **Unquoted Unicode whitespace** (no-break space, em space, line separator, ...) and control
+  whitespace, in Bash and PowerShell: a check could see a word boundary where the shell sees
+  none. Inside quotes it is fine, and so is a CR at the end of a line. PowerShell commands
+  containing a curly quote are refused, because PowerShell treats it as a quote.
+- **Oversized input** (class `input_too_long`): a command over 131072 characters, a path over
+  4096, or more than 1000 redirections in one command. A slow check is not a safe one, since a
+  hook that outlasts the harness's timeout does not block the call.
+
+**Known limit:** the gate does not read git's settings. If a repository or your own git config
+already names a diff driver, text converter, `core.fsmonitor` or `gpg.program`, a plain
+`git diff`, `git status` or `git log --show-signature` runs it, as it does for you.
+
 ## File-writing commands: cp, mv, install, tee, sed -i, dd
 
 A command admitted through `allowed_commands` writes wherever its arguments say. For six common
@@ -451,8 +473,11 @@ Set the variables in the `env` block and register the hook in `hooks.PreToolUse`
   insensitive; a name with a single cased letter never folds). A component that does not exist yet inherits its parent's answer; an
   inconclusive probe means no folding, which only ever denies. Deny-type checks (log-directory
   protection, plan-to-plan path collisions, lease ref-store paths) still fold case always,
-  because over-matching there only denies. Not handled: Unicode normalization differences
-  (macOS HFS+/APFS normalization-insensitivity), 8.3 short names, and hardlinks. Known
+  because over-matching there only denies. Log-directory protection also recognizes other
+  Unicode spellings of the directory, and any spelling the OS opens as the same directory. Not
+  handled elsewhere: Unicode normalization differences (macOS HFS+/APFS
+  normalization-insensitivity), 8.3 short names, and hardlinks. A non-ASCII letter whose
+  lowercase is ASCII (the Kelvin sign) never folds. Known
   limits of the case probe, all in the denying direction or needing write access to the
   directory already: a path component with a single cased letter never folds (it has no third
   spelling to probe); below a mount point (a component on a different device than its parent)

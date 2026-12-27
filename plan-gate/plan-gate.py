@@ -152,6 +152,7 @@ import subprocess
 import sys
 import time
 import traceback
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -1244,6 +1245,16 @@ def _dotdot_after_link(s: str) -> bool:
     return False
 
 
+def _fold_case(s: str) -> str:
+    """Lowercase for a GRANT comparison. A non-ASCII letter whose lowercase is ASCII (the
+    Kelvin sign for `k`) stays as it is: whether a file system equates the two varies, and
+    not folding only ever denies."""
+    if s.isascii():
+        return s.lower()
+    return "".join(c if not c.isascii() and any(x.isascii() for x in c.lower())
+                   else c.lower() for c in s)
+
+
 def _real_key(p: str):
     """Comparison key for an allow-type match, or None when the path cannot be
     resolved (never matches). An absolute path is resolved with realpath on the RAW
@@ -1268,7 +1279,7 @@ def _real_key(p: str):
     except (OSError, ValueError):
         return None
     if os.name == "nt":
-        return real.replace("\\", "/").lower().rstrip("/")
+        return _fold_case(real.replace("\\", "/")).rstrip("/")
     cur, fold, out = "/", False, []
     try:
         cur_dev = os.lstat("/").st_dev
@@ -1286,7 +1297,7 @@ def _real_key(p: str):
             f = _name_folds(cur, comp)
             if f is not None:
                 fold = f
-        out.append(comp.lower() if fold else comp)
+        out.append(_fold_case(comp) if fold else comp)
         if st is not None:
             if st.st_dev != cur_dev:
                 # A mount boundary: what lies INSIDE is a different file system whose
@@ -1308,6 +1319,26 @@ def _path_matches_allowed(target: str, resolved_paths) -> bool:
     return any(_real_key(rp) == tk for rp in resolved_paths)
 
 
+def _always_writable(target: str) -> bool:
+    """True when the always-writable directories grant a write to `target`. They never
+    grant git's own files: a planted `config` (in a `.git`, or in a directory laid out as
+    a bare repository) names programs that a later read-only `git -C <dir> diff` or
+    `status` would run. Such a path needs an allowed_paths entry like any other."""
+    if not _under_dirs_real(target, ALWAYS_WRITABLE_DIRS):
+        return False
+    tk = _real_key(target)
+    for d in ALWAYS_WRITABLE_DIRS:
+        dk = _real_key(str(d))
+        if dk is None or not (tk == dk or tk.startswith(dk + "/")):
+            continue
+        below = [c.split(":", 1)[0].rstrip(". ")
+                 for c in _deny_fold(tk[len(dk):]).split("/") if c]
+        if ".git" in below or (below and below[-1] in (
+                "config", "config.worktree", ".gitconfig")):
+            return False
+    return True
+
+
 def _under_dirs_real(target: str, dirs) -> bool:
     """True when `target`, resolved, sits under (or equals) any of `dirs`, resolved."""
     tk = _real_key(target)
@@ -1322,6 +1353,7 @@ def _under_dirs_real(target: str, dirs) -> bool:
 
 _WORD_END = " \t\n;&|<>()"
 _MAX_NEST = 24
+_ASCII_DIGITS = tuple("0123456789")
 
 
 class _Parsed(object):
@@ -1371,6 +1403,15 @@ class _Scanner(object):
     def _problem(self, msg):
         if msg not in self.problems:
             self.problems.append(msg)
+
+    def _check_space(self, i):
+        """Refuse unquoted whitespace that bash does not split words on: the checks
+        downstream could see a word boundary where bash sees none. A CR that ends a
+        line (CRLF input) is tolerated."""
+        c = self.s[i]
+        if _odd_space(c) and not (c == "\r" and self.s[i + 1:i + 2] in ("", "\n")):
+            self._problem(f"unquoted whitespace character U+{ord(c):04X}, which the "
+                          "shell does not treat as a space")
 
     # -- substitutions ------------------------------------------------------
 
@@ -1520,6 +1561,7 @@ class _Scanner(object):
                     lit.append(c)
                     self.i += 1
                 continue
+            self._check_space(self.i)
             lit.append(c)
             self.i += 1
         self._last_glob = glob
@@ -1549,11 +1591,13 @@ class _Scanner(object):
 
     def _strip_fd(self, buf):
         """Drop a trailing all-digit token (`2` of `2>file`) from the segment."""
-        text = "".join(buf)
-        m = re.search(r"(^|[ \t])(\d+)$", text)
-        if m:
-            del buf[:]
-            buf.append(text[:m.start(2)])
+        # Looks only at the tail: rescanning the whole segment at every redirection
+        # is slow enough to matter for a command with thousands of them.
+        k = len(buf)
+        while k and buf[k - 1] in _ASCII_DIGITS:
+            k -= 1
+        if k < len(buf) and (k == 0 or buf[k - 1] in (" ", "\t")):
+            del buf[k:]
 
     def _handle_redirect(self, res, buf, pending):
         """self.i is at `<` or `>` (outside quotes)."""
@@ -1659,7 +1703,7 @@ class _Scanner(object):
         ws = True
 
         def flush():
-            seg = "".join(buf).strip()
+            seg = "".join(buf).strip(" \t\r\n")
             del buf[:]
             # A segment that is nothing but a ( ... ) group has no command of
             # its own: its body was parsed into `subs` and is checked there.
@@ -1690,6 +1734,7 @@ class _Scanner(object):
                 continue
             if ch == "\\":
                 if self.i + 1 < n:
+                    self._check_space(self.i + 1)
                     if s[self.i + 1] == "\n":
                         # Line continuation: bash deletes backslash-newline, so
                         # the text on both sides is ONE continuous word (and a
@@ -1796,6 +1841,7 @@ class _Scanner(object):
             if ch == "<" or ch == ">":
                 self._handle_redirect(res, buf, pending)
                 continue
+            self._check_space(self.i)
             buf.append(ch)
             self.i += 1
 
@@ -1805,6 +1851,26 @@ class _Scanner(object):
         if not closed:
             self._problem("unterminated `(` or `$(`")
         return res
+
+
+# Size limits. Word splitting costs time that grows with the square of the length, and
+# a hook that outlasts the harness's timeout does not block the call, so oversized input
+# is refused before any parsing. 131072 is Linux's own limit for one argument (`bash -c
+# CMD` cannot be longer); 4096 is Linux's PATH_MAX.
+MAX_COMMAND_CHARS = 131072
+MAX_PATH_CHARS = 4096
+MAX_WRITE_TARGETS = 1000  # redirections in one command
+
+
+def _too_long(what: str, size: int, limit: int) -> str:
+    return (f"plan-gate: {what} is too long to check ({size} characters, limit "
+            f"{limit}). Failing closed. Split it into smaller calls.")
+
+
+def _odd_space(c: str) -> bool:
+    """Whitespace to Python (or to a reader's eye) that is an ordinary character to
+    bash: no-break space, em space, line separator, vertical tab, ..."""
+    return c.isspace() and c not in " \t\n"
 
 
 def _parse_command(cmd: str):
@@ -1884,12 +1950,30 @@ def _has_unsafe_expansion(seg: str) -> bool:
     return False
 
 
+def _abbreviates(name: str, full: str) -> bool:
+    """git accepts any unambiguous abbreviation of a long option."""
+    return len(name) >= 3 and full.startswith(name)
+
+
+def _v_cat_file(args: list[str]) -> bool:
+    """git cat-file: --textconv / --filters run the program a git setting names."""
+    names = [a.split("=", 1)[0] for a in args]
+    return not any(_abbreviates(x, "--textconv") or _abbreviates(x, "--filters")
+                   for x in names)
+
+
 def _v_no_output(args: list[str]) -> bool:
     """git diff/log/show: `--output[=file]` (any unambiguous abbreviation) writes
-    a file."""
-    for a in args:
-        if a == "--":
+    a file; `--ext-diff` / `--textconv` run the program a git setting names. Words
+    after `--` are file names, unless that `--` may itself be the value of the option
+    before it (`git diff --no-index -S -- --output=f a b` writes f)."""
+    for i, a in enumerate(args):
+        if a == "--" and (i == 0 or not args[i - 1].startswith("-")):
             break
+        if a.split("=", 1)[0] != "--text" and (
+                _abbreviates(a.split("=", 1)[0], "--ext-diff")
+                or _abbreviates(a.split("=", 1)[0], "--textconv")):
+            return False
         name = a.split("=", 1)[0]
         if name.startswith("--output-indicator-"):
             continue  # a display flag, not --output
@@ -1972,6 +2056,7 @@ _RO_VALIDATORS = {
     "git diff": _v_no_output,
     "git log": _v_no_output,
     "git show": _v_no_output,
+    "git cat-file": _v_cat_file,
     "git branch": _v_branch,
     "git remote": _v_remote,
     "git config --get": _v_config_get,
@@ -2023,7 +2108,7 @@ def _is_read_only_git_c(seg: str) -> bool:
     automatic `git -C` coverage. Non-git prefixes (`ls`, `pwd`, ...) are not
     eligible — they don't take `-C`.
     """
-    m = re.match(r"""^git\s+-C\s+("[^"]*"|'[^']*'|\S+)\s+(.+)$""", seg)
+    m = re.match(r"""^git[ \t]+-C[ \t]+("[^"]*"|'[^']*'|[^ \t]+)[ \t]+(.+)$""", seg)
     if not m:
         return False
     # The path must be a LITERAL: an unquoted `$(...)`, `${IFS}`, glob or brace
@@ -2036,7 +2121,9 @@ def _is_read_only_git_c(seg: str) -> bool:
     elif path[0] == '"' and path[-1] == '"' and len(path) >= 2:
         if "$" in path or "`" in path or "\\" in path:
             return False
-    elif _has_unsafe_expansion(path) or "'" in path or '"' in path:
+    elif _has_unsafe_expansion(path) or any(ch in path for ch in "'\"\\"):
+        # A backslash too: in `git -C a\ status commit` it joins `a status` into
+        # one word, and the subcommand is `commit`.
         return False
     rest = "git " + m.group(2)
     return _is_read_only_plain(rest) or _is_read_only_git_c(rest)
@@ -2423,6 +2510,31 @@ def _under_any(target_n: str, dirs: list[Path]) -> bool:
     return False
 
 
+def _deny_fold(p: str) -> str:
+    """The loosest comparison form of a path, for DENY-type checks only: compatibility
+    normalization, full case folding, invisible format characters removed. A file
+    system can treat such spellings as one name (APFS opens `log\u017f` as `logs`)."""
+    p = unicodedata.normalize("NFKC", p.replace("\\", "/")).casefold()
+    p = "".join(c for c in p if unicodedata.category(c) != "Cf")
+    return unicodedata.normalize("NFKC", p).rstrip("/")
+
+
+def _has_ancestor_file(path: str, st) -> bool:
+    """True if `path` or an existing ancestor IS the directory with stat `st`, however
+    it is spelled (Unicode forms, Windows short names)."""
+    cur = os.path.abspath(path)
+    while True:
+        try:
+            if os.path.samestat(os.stat(cur), st):
+                return True
+        except (OSError, ValueError):
+            pass
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return False
+        cur = parent
+
+
 def _is_under_log_dir(target: str) -> bool:
     """True if `target` sits under PLAN_GATE_LOG_DIR. Checked in BOTH the raw and
     the fully RESOLVED forms (realpath on target and log dir): a `..`-laundered
@@ -2440,6 +2552,18 @@ def _is_under_log_dir(target: str) -> bool:
         target_resolved_n = norm(os.path.realpath(str(target)))
     except (OSError, ValueError):
         target_resolved_n = target_n
+    for t in (str(target), target_resolved_n):
+        tf = _deny_fold(t)
+        for d in log_dirs:
+            df = _deny_fold(str(d))
+            if tf == df or tf.startswith(df + "/"):
+                return True
+    try:
+        st = os.stat(str(LOGS_DIR))
+    except (OSError, ValueError):
+        st = None
+    if st is not None and _has_ancestor_file(str(target), st):
+        return True
     return _under_any(target_n, log_dirs) or _under_any(target_resolved_n, log_dirs)
 
 
@@ -2490,7 +2614,7 @@ def _classify_redirect(target: str, has_cd: bool, what: str = "redirection targe
     # after a symlink must step up from the link's target, not from the link.
     # The returned value is the un-collapsed path for the same reason (the
     # allowed_paths match and the lease lookup resolve it themselves).
-    if _under_dirs_real(t_raw, ALWAYS_WRITABLE_DIRS):
+    if _always_writable(t_raw):
         return "always", t_raw
     return "plan", t_raw
 
@@ -3081,7 +3205,7 @@ def _lease_check(targets: list[str]):
     if not SCOPE_LEASE_SCRIPT and not require:
         return None
     for t in targets:
-        tn = norm(t)
+        tn = _deny_fold(t)
         if "/refs/locks/" in tn + "/" or tn.endswith("/packed-refs"):
             return (
                 f"plan-gate: {t} is a git ref store path (refs/locks/ holds the scope-lease "
@@ -3259,6 +3383,10 @@ _PS_UNCHECKED_WRITERS = (
 )
 
 
+# PowerShell reads these as quote characters, interchangeable with the ASCII ones.
+_PS_CURLY_QUOTES = "\u2018\u2019\u201a\u201b\u201c\u201d\u201e"
+
+
 def _ps_segments(cmd: str):
     """(segments, problem). Segments are the raw simple-command texts, split on
     ; | || & && and newlines outside quotes (quotes, including the doubled-quote
@@ -3269,6 +3397,8 @@ def _ps_segments(cmd: str):
     segs: list[str] = []
     start = 0
     i, n = 0, len(cmd)
+    if any(q in cmd for q in _PS_CURLY_QUOTES):
+        return [], "a curly quote character, which PowerShell treats as a quote"
 
     def push(end):
         t = cmd[start:end].strip()
@@ -3300,6 +3430,8 @@ def _ps_segments(cmd: str):
             return [], f"{c!r} (a subexpression, grouping or script block)"
         if c in "<>":
             return [], f"a redirection ({c!r})"
+        if _odd_space(c) and c != "\r":
+            return [], f"an unquoted whitespace character U+{ord(c):04X}"
         if c in ";\n\r":
             push(i)
             start = i + 1
@@ -3984,6 +4116,9 @@ def main() -> None:
                 f"plan-gate: no file_path in tool_input for {tool}.",
                 class_="empty_input",
             )
+        if len(str(target)) > MAX_PATH_CHARS:
+            gated_deny(_too_long("this file path", len(str(target)), MAX_PATH_CHARS),
+                       class_="input_too_long")
         # Grants compare RESOLVED paths (symlinks followed, case folded only on a
         # case-insensitive FS; see _real_key), so neither `<always-writable>/../x`
         # nor a symlink inside an always-writable dir can ride the prefix out.
@@ -4002,14 +4137,17 @@ def main() -> None:
         lease_reason = _extra_write_target_checks([str(target)])
         if lease_reason:
             gated_deny(lease_reason, class_="scope_lease")
-        if _under_dirs_real(str(target), ALWAYS_WRITABLE_DIRS):
+        if _always_writable(str(target)):
             gated_allow(
                 "plan-gate: target is under an always-writable directory.",
                 "always_writable",
             )
 
     if tool == "Bash":
-        cmd = (tool_input.get("command") or "").strip()
+        cmd = (tool_input.get("command") or "").strip(" \t\r\n")
+        if len(cmd) > MAX_COMMAND_CHARS:
+            gated_deny(_too_long("this Bash command", len(cmd), MAX_COMMAND_CHARS),
+                       class_="input_too_long")
         if not cmd:
             gated_deny(
                 "plan-gate: Bash tool_input has no 'command'.",
@@ -4030,6 +4168,14 @@ def main() -> None:
         nodes = list(parsed.walk())
         all_segs = [sg for nd in nodes for sg in nd.segments]
         all_redirects = [rd for nd in nodes for rd in nd.redirects]
+        if len(all_redirects) > MAX_WRITE_TARGETS or any(
+                len(rd) > MAX_PATH_CHARS for rd in all_redirects):
+            gated_deny(
+                f"plan-gate: too many redirection targets, or one is too long to "
+                f"check (limits: {MAX_WRITE_TARGETS} targets, {MAX_PATH_CHARS} "
+                f"characters each). Failing closed. Split it into smaller calls.",
+                class_="input_too_long",
+            )
         if not all_segs and not all_redirects:
             gated_deny(
                 "plan-gate: no executable command found in this Bash command "
@@ -4103,6 +4249,9 @@ def main() -> None:
                 "plan-gate: PowerShell tool_input has no 'command'.",
                 class_="empty_command",
             )
+        if len(cmd) > MAX_COMMAND_CHARS:
+            gated_deny(_too_long("this PowerShell command", len(cmd), MAX_COMMAND_CHARS),
+                       class_="input_too_long")
         # Approving a plan is a human act: refuse before any fast path.
         approve_reason = _approve_self_check([cmd], "ps")
         if approve_reason:
@@ -4184,6 +4333,9 @@ def main() -> None:
                     class_="mcp_target",
                 )
             for mt in mcp_targets:
+                if len(mt) > MAX_PATH_CHARS:
+                    gated_deny(_too_long("an MCP target path", len(mt), MAX_PATH_CHARS),
+                               class_="input_too_long")
                 if _is_under_log_dir(mt):
                     gated_deny(
                         f"plan-gate: {mt} is under PLAN_GATE_LOG_DIR; the gate "
@@ -4195,7 +4347,7 @@ def main() -> None:
                 gated_deny(extra_reason, class_="scope_lease")
             mcp_plan_targets = [
                 mt for mt in mcp_targets
-                if not _under_dirs_real(mt, ALWAYS_WRITABLE_DIRS)
+                if not _always_writable(mt)
             ]
             if not mcp_plan_targets:
                 gated_allow(

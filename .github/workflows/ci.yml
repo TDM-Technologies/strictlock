@@ -49,6 +49,9 @@ jobs:
       - name: plan-gate tests
         if: ${{ !cancelled() }}
         run: python plan-gate/tests/test_plan_gate.py
+      - name: plan-gate deny-regression tests
+        if: ${{ !cancelled() }}
+        run: python plan-gate/tests/test_plan_gate_adversarial.py
       - name: memory-cap tests
         if: ${{ !cancelled() }}
         run: python memory-cap/tests/test_memory_cap.py
