@@ -1353,6 +1353,7 @@ def _under_dirs_real(target: str, dirs) -> bool:
 
 _WORD_END = " \t\n;&|<>()"
 _MAX_NEST = 24
+_ASCII_DIGITS = tuple("0123456789")
 
 
 class _Parsed(object):
@@ -1590,11 +1591,13 @@ class _Scanner(object):
 
     def _strip_fd(self, buf):
         """Drop a trailing all-digit token (`2` of `2>file`) from the segment."""
-        text = "".join(buf)
-        m = re.search(r"(^|[ \t])(\d+)$", text)
-        if m:
-            del buf[:]
-            buf.append(text[:m.start(2)])
+        # Looks only at the tail: rescanning the whole segment at every redirection
+        # is slow enough to matter for a command with thousands of them.
+        k = len(buf)
+        while k and buf[k - 1] in _ASCII_DIGITS:
+            k -= 1
+        if k < len(buf) and (k == 0 or buf[k - 1] in (" ", "\t")):
+            del buf[k:]
 
     def _handle_redirect(self, res, buf, pending):
         """self.i is at `<` or `>` (outside quotes)."""
