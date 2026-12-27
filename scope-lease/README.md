@@ -23,7 +23,7 @@ no other agent holds them while you do."
    lease, so an agent that never called `acquire` is blocked.
 
 **What is not covered.** Commands that `allowed_commands` admits and that write files without
-plan-gate parsing a target (`cp`, `mv`, `tee`, `sed -i`, `git checkout`, build tools), hardlinks,
+plan-gate parsing a target (`git reset`, `git merge`, `perl -i`, build tools), hardlinks,
 files in nested repos or submodules leased through the outer repo, and code the agent controls
 (a plan that lets it run code it can change can edit lock refs). Agents that are not gated by
 plan-gate are only excluded if they call `acquire` themselves, and a human's own edits and

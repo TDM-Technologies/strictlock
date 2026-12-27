@@ -205,9 +205,9 @@ of the code.
 ### Pair it with Claude Code's sandbox for writes the gate cannot parse
 
 plan-gate checks a shell command's redirect and writer-script targets against the plan. A
-program admitted through `allowed_commands` writes wherever its arguments say: for `cp`, `mv`,
-`install`, `tee`, `sed -i` and `dd` the gate reads the destination for the lease and
-log-directory checks only (see [`CONFIG.md`](CONFIG.md#file-writing-commands-cp-mv-install-tee-sed--i-dd)),
+program admitted through `allowed_commands` writes wherever its arguments say: for common
+file commands (`cp`, `mv`, `sed -i`, `rm`, `touch`, ...) the gate reads the destination for the lease and
+log-directory checks only (see [`CONFIG.md`](CONFIG.md#file-writing-commands)),
 and a script or build tool can write files the gate never sees. Claude
 Code's [sandbox](https://code.claude.com/docs/en/sandboxing) closes that gap at the operating
 system level: every shell command and its child processes may write only to the working
@@ -252,13 +252,14 @@ is [`CONFIG.md`](CONFIG.md).
 - **Leases.** With `PLAN_GATE_SCOPE_LEASE` set to the path of
   [`scope-lease.py`](../scope-lease/scope-lease.py), a gated agent's write to a file another
   agent holds a lease on is denied, on the write surfaces plan-gate parses (Edit/Write/
-  NotebookEdit, Bash redirects, writer scripts, MCP path arguments, and the destinations of
-  `cp`/`mv`/`install`/`tee`/`sed -i`/`dd of=`), checking both the spelled path and the real path.
+  NotebookEdit, Bash redirects, writer scripts, MCP path arguments, and the files named by
+  common file commands: `cp`, `mv`, `install`, `tee`, `sed -i`, `dd of=`, `ln`, `touch`, `rm`,
+  `truncate`, `chmod`, `patch FILE`, `rsync` of plain files, `git mv`/`rm`/`restore`/`checkout -- FILE`), checking both the spelled path and the real path.
   Agents are told apart by `SCOPE_LEASE_OWNER`, else by the session's git branch, so agents
   sharing a branch count as one. With `PLAN_GATE_REQUIRE_LEASE=on`, every such write must hold a
-  lease, and one of those six commands whose destination cannot be determined (a variable, glob,
-  or brace) is denied. Not covered: other writers admitted through `allowed_commands` (`touch`,
-  `rm`, `truncate`, `ln`, `rsync`, `patch`, git writers, a `w` command inside a sed script,
+  lease, and one of those commands whose destination cannot be determined (a variable, glob,
+  or brace) is denied. Not covered: other writers admitted through `allowed_commands` (git
+  commands that change the whole tree, such as `reset`, `merge` or a branch switch; a `w` command inside a sed script,
   `perl -i`, build tools), hardlinks, nested repos or submodules, and code the agent controls.
   A human's own edits are never blocked.
 - **A hook that does not start does not gate** (see the install section above).

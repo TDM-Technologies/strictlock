@@ -348,8 +348,9 @@ Follow-ups from the claims-true round 2 build and its adversarial verification. 
 [`CLAIMS-TRUE-ROUND-2-SPEC.md`](CLAIMS-TRUE-ROUND-2-SPEC.md).
 - *Fixed in batch 2026-10-27 (lane A) — see [Done](#done):* `allow()` skipping the harness prompt; lexical
   `allowed_paths` matching; `worktree_bypass:` spellings; `cp`/`mv`/`tee`/`sed -i` not lease-checked.
-- **Other file writers still not lease-checked** — `touch`, `rm`, `truncate`, `ln`, `rsync`, `patch`, `chmod`,
-  git writers, a sed script's `w` command / `s///w`, `perl -i`, `python -c`, build tools.
+- **Other file writers still not lease-checked** — narrowed 2026-12-27 (see [Done](#done)). Known limits that
+  remain: git commands that change the whole tree (`switch`, `checkout BRANCH`, `reset`, `merge`, `pull`,
+  `rebase`, `stash`, `apply`, `clean`), a sed script's `w` command / `s///w`, `perl -i`, `python -c`, build tools.
 - **Path aliases not normalized** (outside log-directory protection, which now handles them) — Unicode normalization (HFS+/APFS), Windows 8.3 short names, hardlinks; a
   one-cased-letter component never case-folds (fails closed: a different-case spelling is denied).
 - **Relative `sed -i` names without a payload `cwd`** — with no payload `cwd` and no `CLAUDE_PROJECT_DIR`, a file
@@ -361,6 +362,10 @@ Follow-ups from the claims-true round 2 build and its adversarial verification. 
   Windows when the interpreter path is quoted; not yet exercised on a real Windows console.
 
 ## Done
+- **plan-gate: more file commands lease-checked** (2026-12-27). `touch`, `rm`, `unlink`, `truncate`, `ln`, `chmod`,
+  `chown`, `chgrp`, `patch FILE`, `rsync` of plain files, and `git mv` / `rm` / `restore` / `checkout -- FILE` now
+  get the lease lookup and log-directory protection. Where the files cannot be worked out (a recursive change to a
+  directory, a patch that names its own files), the command is refused only under `PLAN_GATE_REQUIRE_LEASE`.
 - **plan-gate deny-regression tests: git settings, Unicode, long input** (2026-12-27). Eight kinds of input got
   through and are now refused, each with a test: git options that start a configured program (`--ext-diff`,
   `--textconv`, `--filters`); `--output` after `git diff --no-index -S --`; a git `config` planted in an

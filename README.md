@@ -106,7 +106,7 @@ in [`plan-gate/CONFIG.md`](plan-gate/CONFIG.md) and [`scope-lease/CONFIG.md`](sc
   where only `python3` exists) makes the harness proceed without the check. Verify the gate after
   wiring it (below).
 - **A command admitted through `allowed_commands` writes wherever its arguments say.** The gate
-  checks no plan paths for it: for `cp`, `mv`, `install`, `tee`, `sed -i` and `dd` it reads the
+  checks no plan paths for it: for common file commands (`cp`, `mv`, `sed -i`, `rm`, `touch`, ...) it reads the
   destination for the lease and log-directory checks only, and a script or build tool is not
   read at all. Claude Code's
   [sandbox](https://code.claude.com/docs/en/sandboxing) is the layer for those: it confines

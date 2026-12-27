@@ -345,10 +345,10 @@ of work *may* touch; `scope-lease` makes that hold **exclusive** across concurre
 zero-service lock claims one ref per repo-relative path (`refs/locks/<sha1(path)>`, off-branch) via a
 transactional compare-and-swap — so two agents that each call `acquire` can never hold the same file at
 once. With `PLAN_GATE_SCOPE_LEASE` set, plan-gate also denies a gated agent's write to a file another
-agent holds a lease on (Edit/Write/NotebookEdit, Bash redirects, writer scripts and MCP path
-arguments, checking the spelled and the real path); with `PLAN_GATE_REQUIRE_LEASE=on`, every such
+agent holds a lease on (Edit/Write/NotebookEdit, Bash redirects, writer scripts, MCP path
+arguments and the files named by common file commands such as `cp`, `sed -i` and `rm`, checking the spelled and the real path); with `PLAN_GATE_REQUIRE_LEASE=on`, every such
 write must hold a lease. Agents are identified by `SCOPE_LEASE_OWNER`, else the session's git
-branch. Not covered: `cp`/`mv`/`tee`/`sed -i` and build tools admitted through `allowed_commands`,
+branch. Not covered: whole-tree git commands and build tools admitted through `allowed_commands`,
 hardlinks, nested repos or submodules, and code the agent controls; any merge-time `fence-check` is a
 step you add yourself. It closes the two failures human supervision used to cover: deadlock-on-crash
 (a past-deadline holder is reclaimed with a monotonic fencing token, never silently) and stale-holder-write
