@@ -3723,7 +3723,8 @@ class MoreFileCommandLeaseTests(_FileCommandBase):
             "patch %s fix.diff" % L, "patch -p1 -i fix.diff %s" % L,
             "patch -o %s %s fix.diff" % (L, F), "patch -r %s %s fix.diff" % (L, F),
             "patch -d %s leased.txt fix.diff" % R,
-            "rsync -a %s %s" % (F, L), "rsync -av --checksum %s %s" % (F, L),
+            # relative: rsync reads a Windows `C:/x` as the remote host C
+            "rsync -a free.txt leased.txt", "rsync -av --checksum free.txt leased.txt",
             "git rm %s" % L, "git rm -f leased.txt", "git -C %s rm leased.txt" % R,
             "git mv %s %s" % (L, F), "git mv %s %s" % (F, L),
             "git checkout -- leased.txt", "git checkout HEAD -- %s" % L,
@@ -3735,7 +3736,8 @@ class MoreFileCommandLeaseTests(_FileCommandBase):
     def test_a_target_held_by_another_agent_is_denied(self):
         self.lease("alice", self.leased)
         for cmd in self.held_cmds():
-            self.assertHeld(cmd)
+            with self.subTest(cmd=cmd):
+                self.assertHeld(cmd)
 
     def test_a_leased_file_is_seen_when_the_command_also_names_a_directory(self):
         self.lease("alice", self.leased)
