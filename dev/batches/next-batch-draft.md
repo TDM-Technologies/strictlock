@@ -3,7 +3,10 @@
 Lanes queued for the next StrictLock batch. When that batch is planned, its plan file takes these
 rows, adds whatever else is due, and gets Tim's go as usual. Nothing here has a go yet.
 
-## Lane: plan-gate deny-regression tests (queued 2026-10-27, Tim)
+## Lane: plan-gate deny-regression tests (queued 2026-10-27, Tim) — DONE 2026-12-27
+
+Built on Tim's go, with one change to the rules below: gaps were fixed in the same PR, not left as
+`expectedFailure`. Outcome: `dev/BACKLOG.md` → Done.
 
 **Why.** The 2026-10-27 bypass hunt (lane D) never ran: a safety check stopped the agent before any
 input was tried. Three input families have never been exercised against plan-gate, and the
