@@ -37,9 +37,9 @@ export default [
 ];
 ```
 
-**Severity staging (0.2.0).** `recommended` sets `no-smoke-only-assertions` to `error` and the two
-newer rules (`no-tautological-assertions`, `no-unasserted-result`) to `warn`. The plan is to
-promote those two to `error` in a later release, after feedback from real suites. To get `error`
+**Severity staging.** `recommended` sets `no-smoke-only-assertions` to `error` and the two
+newer rules (`no-tautological-assertions`, `no-unasserted-result`) to `warn`. Those two may move to
+`error` in a later release, once there is enough data on how often they are wrong. To get `error`
 today, override after the spread (flat config; the legacy equivalent is in `rules`):
 
 ```js
@@ -302,6 +302,11 @@ In the StrictLock house style — be honest about the boundary of the mechanism.
   reaches an assertion, and anything hidden inside a custom matcher or helper the rules can't
   see into. They raise the floor under your assertions; they do not certify they're correct.
   Pair them with review and real behavioral tests.
+
+## Changes
+
+See [CHANGELOG.md](CHANGELOG.md). If you use 0.2.0, update: its `no-tautological-assertions` warns
+about arrays and objects that the test fills in before checking them.
 
 ## License
 
