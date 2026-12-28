@@ -57,7 +57,7 @@ The modules fall into four families:
 | [**generated-sink-prepush-gate**](generated-sink-prepush-gate/) | Gates | A git hook that re-checks generated files at push time, as a second line behind the commit-time check. | v1 |
 | [**test-protection-guard**](test-protection-guard/) | Gates | Flags, but never blocks, a change to an existing test assertion made in the same commit as source code, unless the commit says why. | v1 |
 | [**spill-gate**](spill-gate/) | Gates | A git hook that refuses a commit or push carrying private keys, tokens, stray UUIDs or machine paths, with an allowlist kept in the repo. Reduces spill risk; does not eliminate it. | v1 |
-| [**eslint-plugin-strictlock**](eslint-plugin-strictlock/) | Gates | An ESLint rule ([on npm](https://www.npmjs.com/package/eslint-plugin-strictlock)) that fails the lint when a whole test asserts almost nothing. | v0.1.1 |
+| [**eslint-plugin-strictlock**](eslint-plugin-strictlock/) | Gates | ESLint rules ([on npm](https://www.npmjs.com/package/eslint-plugin-strictlock)): one fails the lint when a whole test asserts almost nothing; two more warn about checks that can never fail and results that are never checked. | v0.2.1 |
 | [**memory-cap**](memory-cap/) | Hygiene | A hook that refuses edits that would make an agent's auto-loaded memory index too long. | v1 |
 | [**externalized-memory**](externalized-memory/) | Hygiene | Templates and a small script for keeping project state in one file on disk that every session reads first; the script writes to a temporary file and then renames it, so a reader never sees a half-written file. | v1 |
 | [**scope-lease**](scope-lease/) | Concurrency | A git-based lock that agents call to claim a set of files, so a second agent that also asks is refused. | v1 |

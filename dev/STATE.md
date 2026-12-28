@@ -51,6 +51,12 @@ very long input, with the gaps they found fixed (PR #37); and lease / log-direct
 (`rm`, `touch`, `git checkout -- FILE`, ...). Details and remaining limits: BACKLOG "Done". The advisory CI profile
 (D-011) is still not built, so its count of about 10 PRs stands at 0.
 
+**Update (2026-12-28): ESLint rules re-tested for the next release.** Same ten projects, same commits. On `main`,
+`no-tautological-assertions` gives 23 hits, 22 correct, and `no-unasserted-result` gives 11, down from 54. The npm
+version (0.2.0, published 2026-10-18) gives 978 on the first rule, 955 of them false alarms that PR #30 fixed. Details:
+[ESLINT-PUBLIC-CORPUS-2026-12.md](ESLINT-PUBLIC-CORPUS-2026-12.md). Version 0.2.1 is prepared, with a changelog;
+npm publish is Tim's step.
+
 1. **Wave 3 — DONE + LIVE** (PR #6, `d17e1a9`, 2026-06-25): scope-lease + sink-resolver + liveness-scan.
 2. **Wave 4 — 4 of 4 built:** the **test-protection co-commit guard** (PR #7, 2026-06-30) plus the three prose
    items — session-ritual checklists (kickoff + close-out), WP-interaction analysis, pre-WP currency check —

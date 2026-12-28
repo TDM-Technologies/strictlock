@@ -118,3 +118,46 @@ The 9 correct hits removed are hits 62 to 69 and 75. All were labeled intentiona
 
 This is not a fresh test of accuracy: the fix was designed from these same hits, and 11 hits is under
 the 30-hit floor. A promotion decision needs projects the fix has not seen.
+
+## Re-test before the next release (2026-12-28)
+
+All 1,685 files were linted again at the same ten commits, with three versions of the plugin: the one
+on npm (0.2.0), `main` as it was for the December 20 run (`84bbb43`), and `main` now (`3d7ae6c`). Same
+rules, both `warn`. ESLint 9.39.5, typescript-eslint parser 8.76.0, 0 parse failures. Nothing from the
+projects was installed or run. The December 20 version gave the same 77 hits as the table above.
+
+"Correct" is a real defect or a deliberate one, as defined under **Labels**. First-pass labels:
+
+| Rule | Version | Hits | Correct | of which real defects | False alarms |
+|---|---|---|---|---|---|
+| `no-tautological-assertions` | npm 0.2.0 | 978 | 22 (2%) | 6 | 956 |
+| `no-tautological-assertions` | `main`, December 20 | 23 | 22 (96%) | 6 | 1 |
+| `no-tautological-assertions` | `main` now | 23 | 22 (96%) | 6 | 1 |
+| `no-unasserted-result` | npm 0.2.0 | 54 | 20 (37%) | 0 | 34 |
+| `no-unasserted-result` | `main`, December 20 | 54 | 20 (37%) | 0 | 34 |
+| `no-unasserted-result` | `main` now | 11 | 11 (100%) | 0 | 0 |
+
+With the second-pass labels, `no-unasserted-result` goes from 19 of 54 correct to 10 of 11; the
+split is hit 36. The first rule's numbers are the same in both passes.
+
+- **Real defects missed: none.** All 6 are still reported.
+- **Correct hits no longer reported: 9**, all from `no-unasserted-result` and all labeled deliberate
+  (hits 62 to 69 and 75).
+- **New hits on `main`: none**, so there was nothing new to label.
+
+**The December 20 run already had the PR #30 fix in it.** Its 22 of 23 describes `main`, not the
+package on npm. The published 0.2.0 also reports 955 checks on a `const` array or object that the
+test fills or hands to other code first, in 169 files. All 955 are false alarms. For 938, a script
+found the test changing the value directly (such as `.push()`) before the check; the other 17 were
+read by hand.
+
+**This is not a test of PR #36 on unseen code.** PR #36 was written from these projects' false alarms,
+so its 11 of 11 shows that it fixed those cases, not how accurate it is elsewhere. PR #30 was written
+from a different set of projects, before this one was picked, so its result here is a fairer test.
+
+**Is `no-tautological-assertions` ready for `error`? Not yet.** It passes the 90% accuracy bar and is
+still 7 hits short of the 30-hit bar (D-012). Of its 23 hits, 16 are deliberate tests that would each
+need a marker comment under `error`, and the `expect(true).toBe(false)` guard is still reported.
+`no-unasserted-result` needs projects its fix has not seen. Both stay at `warn`.
+
+Every hit, by version: [`ESLINT-PUBLIC-CORPUS-2026-12-rerun-hits.csv`](ESLINT-PUBLIC-CORPUS-2026-12-rerun-hits.csv).

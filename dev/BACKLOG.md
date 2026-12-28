@@ -342,6 +342,9 @@ re-run. Details and threshold: [`ESLINT-WARN-TO-ERROR-DATA-2026-12.md`](ESLINT-W
 Report: [`ESLINT-PUBLIC-CORPUS-2026-12.md`](ESLINT-PUBLIC-CORPUS-2026-12.md).
 — *`no-unasserted-result` fixed 2026-12-25, D-015:* 54 hits became 11 on the same files. Both rules stay
 `warn`. Next, if promotion is wanted: run on projects the fix has not seen.
+— *re-tested 2026-12-28* on the same ten projects: no real defect lost, no new hits. The npm version, 0.2.0,
+raises 955 more false alarms from `no-tautological-assertions` than `main` does. Still open before `error`: 7 more
+hits, the `expect(true).toBe(false)` guard, and whether deliberate tests need a marker.
 
 ## Open after round 2 (2026-10-17)
 Follow-ups from the claims-true round 2 build and its adversarial verification. The spec is
